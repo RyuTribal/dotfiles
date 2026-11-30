@@ -3,3 +3,6 @@ autoload=false
 
 [Module-bluedevil]
 autoload=false
+
+[Module-statusnotifierwatcher]
+autoload=false

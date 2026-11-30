@@ -2,8 +2,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
-import Quickshell.Services.SystemTray
+import qs.services
 
 Item {
     id: root
@@ -15,8 +14,8 @@ Item {
     property bool showSeparator: true
     property bool showOverflowMenu: true
 
-    property list<var> itemsInUserList: SystemTray.items.values.filter(i => (Config.options.bar.tray.pinnedItems.includes(i.id) && i.status !== Status.Passive))
-    property list<var> itemsNotInUserList: SystemTray.items.values.filter(i => (!Config.options.bar.tray.pinnedItems.includes(i.id) && i.status !== Status.Passive))
+    property list<var> itemsInUserList: Tray.items.filter(i => (Config.options.bar.tray.pinnedItems.includes(i.sniId) && i.status !== "passive"))
+    property list<var> itemsNotInUserList: Tray.items.filter(i => (!Config.options.bar.tray.pinnedItems.includes(i.sniId) && i.status !== "passive"))
     property bool invertPins: Config.options.bar.tray.invertPinnedItems
     property list<var> pinnedItems: invertPins ? itemsNotInUserList : itemsInUserList
     property list<var> unpinnedItems: invertPins ? itemsInUserList : itemsNotInUserList
@@ -60,6 +59,7 @@ Item {
             }
 
             StyledPopup {
+                objectName: "trayOverflowPopup"
                 hoverTarget: trayOverflowButton
                 active: root.trayOverflowOpen
                 popupBackgroundMargin: 300 // This should be plenty... makes sure tooltips don't get cutoff (easily)
@@ -72,11 +72,15 @@ Item {
                     rowSpacing: 10
 
                     Repeater {
-                        model: root.unpinnedItems
+                        objectName: "overflowRepeater"
+                        model: RowModel {
+                            rows: root.unpinnedItems
+                        }
 
                         delegate: SysTrayItem {
-                            required property SystemTrayItem modelData
+                            required property var modelData
                             item: modelData
+                            onBar: false
                             Layout.fillHeight: !root.vertical
                             Layout.fillWidth: root.vertical
                         }
@@ -86,12 +90,13 @@ Item {
         }
 
         Repeater {
-            model: ScriptModel {
-                values: root.pinnedItems
+            objectName: "pinnedRepeater"
+            model: RowModel {
+                rows: root.pinnedItems
             }
 
             delegate: SysTrayItem {
-                required property SystemTrayItem modelData
+                required property var modelData
                 item: modelData
                 Layout.fillHeight: !root.vertical
                 Layout.fillWidth: root.vertical
@@ -99,11 +104,12 @@ Item {
         }
 
         StyledText {
+            objectName: "traySeparator"
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
             font.pixelSize: Appearance.font.pixelSize.larger
             color: Appearance.colors.colSubtext
             text: "•"
-            visible: root.showSeparator && SystemTray.items.values.length > 0
+            visible: root.showSeparator && Tray.items.length > 0
         }
     }
 }

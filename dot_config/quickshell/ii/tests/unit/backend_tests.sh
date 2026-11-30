@@ -43,6 +43,63 @@
 
 set -euo pipefail
 
+if [ -z "${AXON_QML_TESTS_PRIVATE_BUS:-}" ]; then
+    if ! command -v dbus-run-session > /dev/null; then
+        echo "backend_tests.sh: dbus-run-session is missing; not running the suites on the desktop's session bus" >&2
+        exit 1
+    fi
+    if ! command -v setsid > /dev/null; then
+        echo "backend_tests.sh: setsid is missing; not starting a private bus that could outlive the run" >&2
+        exit 1
+    fi
+    bus_dir="$(mktemp -d)"
+    bus_group=""
+    end_private_bus() {
+        if [ -n "$bus_group" ]; then
+            kill -TERM -- "-$bus_group" 2> /dev/null || true
+        fi
+        rm -rf "$bus_dir"
+    }
+    trap end_private_bus EXIT
+    trap 'exit 143' TERM
+    trap 'exit 130' INT
+    cat > "$bus_dir/session.conf" <<EOF
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:dir=$bus_dir</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow receive_sender="*"/>
+    <allow own="*"/>
+    <allow user="*"/>
+  </policy>
+</busconfig>
+EOF
+    outer_bus="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}"
+    AXON_QML_TESTS_PRIVATE_BUS="$bus_dir" AXON_QML_TESTS_OUTER_BUS="$outer_bus" \
+        setsid dbus-run-session --config-file="$bus_dir/session.conf" -- bash "$0" "$@" &
+    bus_pid=$!
+    bus_group=$bus_pid
+    bus_status=0
+    wait "$bus_pid" || bus_status=$?
+    bus_group=""
+    exit "$bus_status"
+fi
+case "${DBUS_SESSION_BUS_ADDRESS:-}" in
+"unix:path=$AXON_QML_TESTS_PRIVATE_BUS/"*) ;;
+*)
+    echo "backend_tests.sh: the session bus is not the private one (${DBUS_SESSION_BUS_ADDRESS:-unset}); stopping" >&2
+    exit 1
+    ;;
+esac
+if [ "$DBUS_SESSION_BUS_ADDRESS" = "$AXON_QML_TESTS_OUTER_BUS" ]; then
+    echo "backend_tests.sh: the private bus is the desktop's; stopping" >&2
+    exit 1
+fi
+
 here="$(cd "$(dirname "$0")" && pwd)"
 services="$here/../../services"
 imports="$(mktemp -d)"
@@ -271,15 +328,34 @@ EOF
 # and the widgets that need Hyprland, Quickshell.Widgets or effects are the stand-ins there; DragManager,
 # StyledScrollBar and StyledText are real.
 list_root="$imports/notification-list"
-mkdir -p "$list_root/Quickshell" "$list_root/qs/modules/common/functions" "$list_root/qs/modules/common/widgets" \
-    "$list_root/qs/services"
-cp "$here/fakes/Quickshell/Quickshell.qml" "$here/fakes/Quickshell/Singleton.qml" \
-    "$here/fakes/notifications/ScriptModel.qml" "$list_root/Quickshell/"
+mkdir -p "$list_root/Quickshell/Wayland" "$list_root/qs/modules/common/functions" "$list_root/qs/modules/common/widgets" \
+    "$list_root/qs/services" "$list_root/qs/modules/notificationPopup"
+cp "$here/fakes/Quickshell/Quickshell.qml" "$here/fakes/Quickshell/Singleton.qml" "$here/fakes/Quickshell/Scope.qml" \
+    "$here/fakes/notifications/ScriptModel.qml" "$here/fakes/notifications/PanelWindow.qml" \
+    "$here/fakes/notifications/PanelAnchors.qml" "$here/fakes/notifications/Region.qml" "$list_root/Quickshell/"
 cat > "$list_root/Quickshell/qmldir" <<'EOF'
 module Quickshell
 singleton Quickshell 1.0 Quickshell.qml
 Singleton 1.0 Singleton.qml
+Scope 1.0 Scope.qml
 ScriptModel 1.0 ScriptModel.qml
+PanelWindow 1.0 PanelWindow.qml
+PanelAnchors 1.0 PanelAnchors.qml
+Region 1.0 Region.qml
+EOF
+cp "$here/fakes/notifications/WlrLayer.qml" "$list_root/Quickshell/Wayland/"
+printf 'module Quickshell.Wayland\nWlrLayer 1.0 WlrLayer.qml\n' > "$list_root/Quickshell/Wayland/qmldir"
+popup_qml="$here/../../modules/notificationPopup/NotificationPopup.qml"
+popup_copy="$list_root/qs/modules/notificationPopup/NotificationPopup.qml"
+grep -vE '^[[:space:]]*WlrLayershell\.' "$popup_qml" > "$popup_copy"
+layershell_lines=$(($(wc -l < "$popup_qml") - $(wc -l < "$popup_copy")))
+if [ "$layershell_lines" -ne 2 ]; then
+    echo "NotificationPopup.qml: expected 2 WlrLayershell lines to leave out, found $layershell_lines" >&2
+    exit 1
+fi
+cat > "$list_root/qs/modules/notificationPopup/qmldir" <<'EOF'
+module qs.modules.notificationPopup
+NotificationPopup 1.0 NotificationPopup.qml
 EOF
 cp "$here/fakes/qs/GlobalStates.qml" "$here/fakes/Translation.qml" "$list_root/qs/"
 cat > "$list_root/qs/qmldir" <<'EOF'
@@ -299,11 +375,12 @@ module qs.modules.common.functions
 singleton ColorUtils 1.0 ColorUtils.qml
 EOF
 cp "$services/Notifications.qml" "$services/notifications.js" "$services/backend.js" "$services/BackendTopic.qml" \
-    "$here/fakes/Backend.qml" "$list_root/qs/services/"
+    "$here/fakes/Backend.qml" "$here/fakes/brightness/Hypr.qml" "$list_root/qs/services/"
 cat > "$list_root/qs/services/qmldir" <<'EOF'
 module qs.services
 singleton Backend 1.0 Backend.qml
 singleton Notifications 1.0 Notifications.qml
+singleton Hypr 1.0 Hypr.qml
 BackendTopic 1.0 BackendTopic.qml
 EOF
 cp "$widgets/NotificationListView.qml" "$widgets/StyledListView.qml" "$widgets/NotificationGroup.qml" \
@@ -483,6 +560,80 @@ BluetoothToggle 1.0 BluetoothToggle.qml
 QuickToggleButton 1.0 QuickToggleButton.qml
 EOF
 
+tray_root="$imports/tray"
+mkdir -p "$tray_root/Quickshell/Widgets" "$tray_root/qs/modules/common/functions" \
+    "$tray_root/qs/modules/common/widgets" "$tray_root/qs/modules/bar" "$tray_root/qs/services" "$tray_root/TrayTestKit"
+cp "$here/fakes/tray/Quickshell.qml" "$here/fakes/Quickshell/Singleton.qml" "$here/fakes/scriptmodel/ScriptModel.qml" \
+    "$here/fakes/tray/PopupWindow.qml" "$here/fakes/tray/PopupAnchor.qml" "$here/fakes/tray/AnchorBox.qml" \
+    "$here/fakes/tray/Edges.qml" "$tray_root/Quickshell/"
+cat > "$tray_root/Quickshell/qmldir" <<'EOF'
+module Quickshell
+singleton Quickshell 1.0 Quickshell.qml
+Singleton 1.0 Singleton.qml
+ScriptModel 1.0 ScriptModel.qml
+PopupWindow 1.0 PopupWindow.qml
+PopupAnchor 1.0 PopupAnchor.qml
+AnchorBox 1.0 AnchorBox.qml
+Edges 1.0 Edges.qml
+EOF
+cp "$here/fakes/tray/IconImage.qml" "$tray_root/Quickshell/Widgets/"
+cat > "$tray_root/Quickshell/Widgets/qmldir" <<'EOF'
+module Quickshell.Widgets
+IconImage 1.0 IconImage.qml
+EOF
+cp "$here/fakes/qs/GlobalStates.qml" "$here/fakes/Translation.qml" "$tray_root/qs/"
+cat > "$tray_root/qs/qmldir" <<'EOF'
+module qs
+singleton GlobalStates 1.0 GlobalStates.qml
+singleton Translation 1.0 Translation.qml
+EOF
+cp "$here/fakes/tray/Appearance.qml" "$here/fakes/tray/Config.qml" "$tray_root/qs/modules/common/"
+cat > "$tray_root/qs/modules/common/qmldir" <<'EOF'
+module qs.modules.common
+singleton Appearance 1.0 Appearance.qml
+singleton Config 1.0 Config.qml
+EOF
+cp "$functions/ColorUtils.qml" "$tray_root/qs/modules/common/functions/"
+cat > "$tray_root/qs/modules/common/functions/qmldir" <<'EOF'
+module qs.modules.common.functions
+singleton ColorUtils 1.0 ColorUtils.qml
+EOF
+cp "$here/fakes/tray/widgets/RippleButton.qml" "$widgets/StyledToolTip.qml" \
+    "$here/fakes/spinbox/MaterialSymbol.qml" "$here/fakes/network/widgets/StyledText.qml" \
+    "$tray_root/qs/modules/common/widgets/"
+cat > "$tray_root/qs/modules/common/widgets/qmldir" <<'EOF'
+module qs.modules.common.widgets
+RippleButton 1.0 RippleButton.qml
+StyledToolTip 1.0 StyledToolTip.qml
+MaterialSymbol 1.0 MaterialSymbol.qml
+StyledText 1.0 StyledText.qml
+EOF
+cp "$here/../../modules/bar/SysTray.qml" "$here/../../modules/bar/SysTrayItem.qml" "$here/../../modules/bar/TrayMenu.qml" \
+    "$here/fakes/tray/StyledPopup.qml" "$tray_root/qs/modules/bar/"
+cat > "$tray_root/qs/modules/bar/qmldir" <<'EOF'
+module qs.modules.bar
+SysTray 1.0 SysTray.qml
+SysTrayItem 1.0 SysTrayItem.qml
+TrayMenu 1.0 TrayMenu.qml
+StyledPopup 1.0 StyledPopup.qml
+EOF
+cp "$services/Tray.qml" "$services/BackendTopic.qml" "$services/RowModel.qml" "$services/backend.js" \
+    "$here/fakes/Backend.qml" "$tray_root/qs/services/"
+grep -v '^pragma Singleton$' "$services/Tray.qml" > "$tray_root/qs/services/TrayService.qml"
+cat > "$tray_root/qs/services/qmldir" <<'EOF'
+module qs.services
+singleton Backend 1.0 Backend.qml
+singleton Tray 1.0 Tray.qml
+TrayService 1.0 TrayService.qml
+BackendTopic 1.0 BackendTopic.qml
+RowModel 1.0 RowModel.qml
+EOF
+cp "$here/fakes/tray/TrayWindow.qml" "$tray_root/TrayTestKit/"
+cat > "$tray_root/TrayTestKit/qmldir" <<'EOF'
+module TrayTestKit
+TrayWindow 1.0 TrayWindow.qml
+EOF
+
 # ClaudeUsage.qml starts no process and reads no file; only grep's status 1 (no match) passes.
 status=0
 grep -nE 'Process|FileView|bunx|ccusage|stat ' "$services/ClaudeUsage.qml" || status=$?
@@ -517,6 +668,13 @@ if [ "$bluetooth_guard" -ne 1 ]; then
     echo "services/ or modules/: an import of Quickshell's Bluetooth module or its device type was found, or a file is unreadable (grep status $bluetooth_guard)" >&2
 fi
 
+tray_guard=0
+grep -rnE 'Quickshell\.Services\.SystemTray|SystemTrayItem|QsMenuAnchor|SystemTray\.' "$services" "$here/../../modules" ||
+    tray_guard=$?
+if [ "$tray_guard" -ne 1 ]; then
+    echo "services/ or modules/: Quickshell's tray module, item type, native menu or tray singleton was found, or a file is unreadable (grep status $tray_guard)" >&2
+fi
+
 status=0
 for test in tst_backend.qml tst_backend_connection.qml tst_backend_behaviour.qml \
     tst_system_clients.qml tst_config_error_toast.qml tst_config.qml tst_spin_box.qml \
@@ -532,11 +690,17 @@ for test in tst_backend.qml tst_backend_connection.qml tst_backend_behaviour.qml
 done
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$list_root" \
     -input "$here/tst_notification_list.qml" || status=1
+QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$list_root" \
+    -input "$here/tst_notification_popup.qml" || status=1
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$views_root" \
     -input "$here/tst_network_views.qml" || status=1
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$bluetooth_root" \
     -input "$here/tst_bluetooth_views.qml" || status=1
-if [ "$network_guard" -ne 1 ] || [ "$bluetooth_guard" -ne 1 ]; then
+QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$tray_root" \
+    -input "$here/tst_tray_service.qml" || status=1
+QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$tray_root" \
+    -input "$here/tst_tray_views.qml" || status=1
+if [ "$network_guard" -ne 1 ] || [ "$bluetooth_guard" -ne 1 ] || [ "$tray_guard" -ne 1 ]; then
     status=1
 fi
 exit "$status"

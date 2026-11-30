@@ -4,6 +4,7 @@ import QtQuick
 
 // Stands in for Quickshell's global object in tests: env(), over a fixed environment, and iconPath().
 QtObject {
+    property var screens: []
     property var environment: ({
             XDG_RUNTIME_DIR: "/run/user/test"
         })

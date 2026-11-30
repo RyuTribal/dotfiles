@@ -1,17 +1,17 @@
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.services
 import QtQuick
 import Quickshell
-import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import Qt5Compat.GraphicalEffects
 
 MouseArea {
     id: root
 
-    property var bar: root.QsWindow.window
-    required property SystemTrayItem item
+    required property var item
+    property bool onBar: true
     property bool targetMenuOpen: false
     hoverEnabled: true
 
@@ -21,7 +21,7 @@ MouseArea {
     onClicked: (event) => {
         switch (event.button) {
         case Qt.LeftButton:
-            item.activate();
+            Tray.activate(root.item.id);
             break;
         case Qt.RightButton:
             if (item.hasMenu) menu.open();
@@ -31,41 +31,56 @@ MouseArea {
     }
     onEntered: {
         tooltip.content = item.tooltipTitle.length > 0 ? item.tooltipTitle
-                : (item.title.length > 0 ? item.title : item.id);
+                : (item.title.length > 0 ? item.title : item.sniId);
         if (item.tooltipDescription.length > 0) tooltip.content += " • " + item.tooltipDescription;
-        if (Config.options.bar.tray.showItemId) tooltip.content += "\n[" + item.id + "]";
+        if (Config.options.bar.tray.showItemId) tooltip.content += "\n[" + item.sniId + "]";
     }
 
-    QsMenuAnchor {
+    TrayMenu {
         id: menu
+        objectName: "trayMenu"
 
-        menu: root.item.menu
-        anchor.window: bar
-        anchor.rect.x: root.x + (Config.options.bar.vertical ? 0 : bar?.width)
-        anchor.rect.y: root.y + (Config.options.bar.vertical ? bar?.height : 0)
-        anchor.rect.height: root.height
-        anchor.rect.width: root.width
+        trayItem: root.item
+        againstBar: root.onBar
+        anchorItem: root
         anchor.edges: Config.options.bar.bottom ? (Edges.Top | Edges.Left) : (Edges.Bottom | Edges.Right)
+        anchor.gravity: Config.options.bar.vertical ? (Edges.Bottom | (Config.options.bar.bottom ? Edges.Left : Edges.Right)) : ((Config.options.bar.bottom ? Edges.Top : Edges.Bottom) | Edges.Right)
     }
 
-    IconImage {
-        id: trayIcon
+    Item {
+        id: iconStack
+        objectName: "iconStack"
         visible: !Config.options.bar.tray.monochromeIcons
-        source: root.item.icon
         anchors.centerIn: parent
         width: parent.width
         height: parent.height
+
+        IconImage {
+            id: trayIcon
+            objectName: "trayIcon"
+            source: root.item.icon
+            anchors.fill: parent
+        }
+
+        IconImage {
+            id: overlayIcon
+            objectName: "overlayIcon"
+            visible: root.item.overlayIcon !== "" && root.item.status !== "needs_attention"
+            source: root.item.overlayIcon
+            anchors.fill: parent
+        }
     }
 
     Loader {
         active: Config.options.bar.tray.monochromeIcons
-        anchors.fill: trayIcon
+        anchors.fill: iconStack
         sourceComponent: Item {
             Desaturate {
                 id: desaturatedIcon
+                objectName: "monochromeEffect"
                 visible: false // There's already color overlay
                 anchors.fill: parent
-                source: trayIcon
+                source: iconStack
                 desaturation: 0.8 // 1.0 means fully grayscale
             }
             ColorOverlay {
@@ -78,6 +93,8 @@ MouseArea {
 
     StyledToolTip {
         id: tooltip
+        objectName: "trayTooltip"
+        textFormat: Text.PlainText
         extraVisibleCondition: root.containsMouse
         alternativeVisibleCondition: extraVisibleCondition
     }

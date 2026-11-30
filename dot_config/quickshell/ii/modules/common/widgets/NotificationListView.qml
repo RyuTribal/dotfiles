@@ -8,6 +8,11 @@ import Quickshell
 StyledListView { // Scrollable window
     id: root
     property bool popup: false
+    property bool shown: true
+    onShownChanged: {
+        if (!shown)
+            Qt.callLater(root.forceLayout);
+    }
 
     spacing: 3
 
@@ -24,6 +29,10 @@ StyledListView { // Scrollable window
 
     model: ScriptModel {
         values: root.popup ? Notifications.popupAppNameList : Notifications.appNameList
+        onValuesChanged: {
+            if (!root.shown)
+                Qt.callLater(root.forceLayout);
+        }
     }
     delegate: NotificationGroup {
         id: group
@@ -45,6 +54,8 @@ StyledListView { // Scrollable window
         // cut short, so the space is always given back.
         ListView.onRemove: {
             appearAnimation.stop();
+            if (!root.shown)
+                return;
             group.ListView.delayRemove = true;
             disappearAnimation.restart();
         }

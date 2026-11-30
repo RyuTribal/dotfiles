@@ -6,7 +6,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.bar as Bar
-import Quickshell.Services.SystemTray
 
 MouseArea {
     id: root
@@ -210,7 +209,7 @@ MouseArea {
             Layout.alignment: Qt.AlignVCenter
             showSeparator: false
             showOverflowMenu: false
-            pinnedItems: SystemTray.items.values.filter(i => i.id == "Fcitx")
+            pinnedItems: Tray.items.filter(i => i.sniId === "Fcitx")
             visible: pinnedItems.length > 0
         }
     }

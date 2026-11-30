@@ -9,6 +9,10 @@ import QtQuick
 QtObject {
     id: root
 
+    property var sizes: ({
+            notificationPopupWidth: 410,
+            elevationMargin: 10
+        })
     property real backgroundTransparency: 0
     property var colors: ({
             colLayer2: "#202020",

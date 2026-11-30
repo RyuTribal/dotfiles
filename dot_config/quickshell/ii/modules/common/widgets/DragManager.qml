@@ -20,6 +20,7 @@ MouseArea {
     // A release faster than this to the right counts as a flick: SwipeDelegate's
     // exposeVelocityThreshold (qquickswipedelegate.cpp, Qt 6.12).
     property real flickVelocity: 300
+    property var clock: Date.now
 
     signal dragPressed(diffX: real, diffY: real)
     signal dragReleased(diffX: real, diffY: real)
@@ -31,6 +32,7 @@ MouseArea {
     property real _dragDiffY: 0
     property real _releaseVelocityX: 0
     property double _pressTime: 0
+    property bool _canceling: false
 
     // Whether a release at diffX throws the item out to the right: dragged past `distance`, or flicked,
     // which SwipeDelegate counts once the swipe has begun (past the drag distance) and is fast enough.
@@ -55,7 +57,7 @@ MouseArea {
         if (mouse.button === Qt.LeftButton) {
             startX = mouse.x
             startY = mouse.y
-            _pressTime = Date.now();
+            _pressTime = root.clock();
         }
     }
     onReleased: (mouse) => {
@@ -64,8 +66,8 @@ MouseArea {
             return;
         }
         dragging = false
-        const elapsed = Date.now() - _pressTime;
-        _releaseVelocityX = elapsed > 0 ? _dragDiffX * 1000 / elapsed : 0;
+        const elapsed = root.clock() - _pressTime;
+        _releaseVelocityX = !_canceling && elapsed > 0 ? _dragDiffX * 1000 / elapsed : 0;
         root.dragReleased(_dragDiffX, _dragDiffY);
         if (root.automaticallyReset) {
             root.resetDrag();
@@ -94,6 +96,8 @@ MouseArea {
         if (!root.interactive) {
             return;
         }
+        _canceling = true;
         released(mouse);
+        _canceling = false;
     }
 }

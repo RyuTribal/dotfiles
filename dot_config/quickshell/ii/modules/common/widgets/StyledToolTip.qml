@@ -7,6 +7,7 @@ import QtQuick.Layouts
 ToolTip {
     id: root
     property string content
+    property int textFormat: Text.AutoText
     property bool extraVisibleCondition: true
     property bool alternativeVisibleCondition: false
     property bool internalVisibleCondition: {
@@ -17,6 +18,14 @@ ToolTip {
     horizontalPadding: 10    
     opacity: internalVisibleCondition ? 1 : 0
     visible: opacity > 0
+    readonly property Item _popupItem: contentItem ? contentItem.parent : null
+    on_PopupItemChanged: if (_popupItem)
+        _popupItem.containmentMask = noInput
+    Item {
+        id: noInput
+        width: 0
+        height: 0
+    }
 
     Behavior on opacity {
         animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
@@ -50,6 +59,7 @@ ToolTip {
                 id: tooltipTextObject
                 anchors.centerIn: parent
                 text: content
+                textFormat: root.textFormat
                 font.pixelSize: Appearance?.font.pixelSize.smaller ?? 14
                 font.hintingPreference: Font.PreferNoHinting // Prevent shaky text
                 color: Appearance?.colors.colOnTooltip ?? "#FFFFFF"

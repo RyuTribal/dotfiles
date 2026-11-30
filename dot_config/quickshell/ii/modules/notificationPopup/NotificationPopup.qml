@@ -61,6 +61,7 @@ Scope {
             }
             implicitWidth: parent.width - Appearance.sizes.elevationMargin * 2
             popup: true
+            shown: root.visible
         }
     }
 }

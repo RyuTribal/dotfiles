@@ -461,7 +461,7 @@ Item { // Bar content region
             // Weather
             Loader {
                 Layout.leftMargin: 4
-                active: Config.options.bar.weather.enable
+                active: Weather.enabled
 
                 sourceComponent: BarGroup {
                     WeatherBar {}

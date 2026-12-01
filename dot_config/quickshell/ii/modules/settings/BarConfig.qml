@@ -258,13 +258,26 @@ ContentPage {
     ContentSection {
         icon: "cloud"
         title: Translation.tr("Weather")
+        FollowedWrites {
+            id: weatherWrites
+            topicValue: AxonConfig.value("weather.enabled")
+            send: (value, done) => AxonConfig.set("weather.enabled", value, done)
+        }
         ConfigSwitch {
             buttonIcon: "check"
             text: Translation.tr("Enable")
-            checked: Config.options.bar.weather.enable
-            onCheckedChanged: {
-                Config.options.bar.weather.enable = checked;
+            enabled: AxonConfig.writable
+            checked: weatherWrites.shown === true
+            // ConfigSwitch flips `checked` on a click, which drops the binding: bind it again.
+            onClicked: {
+                weatherWrites.write(!(weatherWrites.shown === true));
+                checked = Qt.binding(() => weatherWrites.shown === true);
             }
+        }
+        StyledText {
+            visible: text !== ""
+            color: Appearance.colors.colError
+            text: AxonConfig.known ? weatherWrites.errorText : "axon unreachable"
         }
     }
 }

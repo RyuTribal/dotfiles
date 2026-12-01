@@ -40,6 +40,7 @@ RowLayout {
         WeatherContent {
             anchors.centerIn: parent
             textColor: Appearance.colors.colOnLayer1
+            relocatable: true
         }
     }
 }

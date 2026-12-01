@@ -634,6 +634,95 @@ module TrayTestKit
 TrayWindow 1.0 TrayWindow.qml
 EOF
 
+# tst_weather_service.qml and tst_weather_views.qml run over their own import root, as the tray's do.
+# The service test makes its own instances of services/Weather.qml as WeatherService, a copy without
+# its `pragma Singleton` line; the views read the real Weather singleton. Both are fed `weather`
+# frames through the stand-in Backend. The views are the real weather views, CalendarHeaderButton
+# over the real RippleButton and StyledToolTip, BarGroup, CalendarTab, and BarConfig with the real
+# FollowedWrites and AxonConfig. Appearance and Config are fakes/weather's, and so are the settings
+# page's frame, StyledText and the calendar beside the weather pane; MaterialSymbol, ConfigSwitch,
+# ConfigSelectionArray and StyledPopup are the stand-ins of the other suites.
+weather_root="$imports/weather"
+mkdir -p "$weather_root/Quickshell" "$weather_root/qs/modules/common/functions" "$weather_root/qs/modules/common/widgets" \
+    "$weather_root/qs/modules/bar/weather" "$weather_root/qs/modules/topMenu/calendar" "$weather_root/qs/modules/settings" \
+    "$weather_root/qs/services"
+cp "$here/fakes/Quickshell/Singleton.qml" "$weather_root/Quickshell/"
+printf 'module Quickshell\nSingleton 1.0 Singleton.qml\n' > "$weather_root/Quickshell/qmldir"
+cp "$here/fakes/qs/GlobalStates.qml" "$here/fakes/Translation.qml" "$weather_root/qs/"
+cat > "$weather_root/qs/qmldir" <<'EOF'
+module qs
+singleton GlobalStates 1.0 GlobalStates.qml
+singleton Translation 1.0 Translation.qml
+EOF
+cp "$here/fakes/weather/Appearance.qml" "$here/fakes/weather/Config.qml" "$weather_root/qs/modules/common/"
+cat > "$weather_root/qs/modules/common/qmldir" <<'EOF'
+module qs.modules.common
+singleton Appearance 1.0 Appearance.qml
+singleton Config 1.0 Config.qml
+EOF
+cp "$functions/ColorUtils.qml" "$weather_root/qs/modules/common/functions/"
+cat > "$weather_root/qs/modules/common/functions/qmldir" <<'EOF'
+module qs.modules.common.functions
+singleton ColorUtils 1.0 ColorUtils.qml
+EOF
+cp "$widgets/RippleButton.qml" "$widgets/StyledToolTip.qml" "$here/fakes/spinbox/MaterialSymbol.qml" \
+    "$here/fakes/weather/StyledText.qml" "$here/fakes/knobs/ConfigSwitch.qml" \
+    "$here/fakes/knobs/ConfigSelectionArray.qml" "$here"/fakes/weather/settings/*.qml "$weather_root/qs/modules/common/widgets/"
+cat > "$weather_root/qs/modules/common/widgets/qmldir" <<'EOF'
+module qs.modules.common.widgets
+RippleButton 1.0 RippleButton.qml
+StyledToolTip 1.0 StyledToolTip.qml
+MaterialSymbol 1.0 MaterialSymbol.qml
+StyledText 1.0 StyledText.qml
+ConfigSwitch 1.0 ConfigSwitch.qml
+ConfigSelectionArray 1.0 ConfigSelectionArray.qml
+ConfigSpinBox 1.0 ConfigSpinBox.qml
+ConfigRow 1.0 ConfigRow.qml
+ContentPage 1.0 ContentPage.qml
+ContentSection 1.0 ContentSection.qml
+ContentSubsection 1.0 ContentSubsection.qml
+EOF
+cp "$here/../../modules/bar/BarGroup.qml" "$here/fakes/bar/StyledPopup.qml" "$weather_root/qs/modules/bar/"
+cat > "$weather_root/qs/modules/bar/qmldir" <<'EOF'
+module qs.modules.bar
+BarGroup 1.0 BarGroup.qml
+StyledPopup 1.0 StyledPopup.qml
+EOF
+weather_views="$here/../../modules/bar/weather"
+cp "$weather_views/WeatherBar.qml" "$weather_views/WeatherCard.qml" "$weather_views/WeatherContent.qml" \
+    "$weather_views/WeatherPopup.qml" "$weather_root/qs/modules/bar/weather/"
+cat > "$weather_root/qs/modules/bar/weather/qmldir" <<'EOF'
+module qs.modules.bar.weather
+WeatherBar 1.0 WeatherBar.qml
+WeatherCard 1.0 WeatherCard.qml
+WeatherContent 1.0 WeatherContent.qml
+WeatherPopup 1.0 WeatherPopup.qml
+EOF
+cp "$here/../../modules/topMenu/CalendarTab.qml" "$weather_root/qs/modules/topMenu/"
+printf 'module qs.modules.topMenu\nCalendarTab 1.0 CalendarTab.qml\n' > "$weather_root/qs/modules/topMenu/qmldir"
+cp "$here/../../modules/topMenu/calendar/CalendarHeaderButton.qml" "$here/fakes/weather/CalendarWidget.qml" \
+    "$weather_root/qs/modules/topMenu/calendar/"
+cat > "$weather_root/qs/modules/topMenu/calendar/qmldir" <<'EOF'
+module qs.modules.topMenu.calendar
+CalendarHeaderButton 1.0 CalendarHeaderButton.qml
+CalendarWidget 1.0 CalendarWidget.qml
+EOF
+cp "$here/../../modules/settings/BarConfig.qml" "$here/../../modules/settings/FollowedWrites.qml" \
+    "$weather_root/qs/modules/settings/"
+printf 'module qs.modules.settings\nBarConfig 1.0 BarConfig.qml\nFollowedWrites 1.0 FollowedWrites.qml\n' \
+    > "$weather_root/qs/modules/settings/qmldir"
+cp "$services/Weather.qml" "$services/weather.js" "$services/backend.js" "$services/BackendTopic.qml" \
+    "$services/AxonConfig.qml" "$here/fakes/Backend.qml" "$weather_root/qs/services/"
+grep -v '^pragma Singleton$' "$services/Weather.qml" > "$weather_root/qs/services/WeatherService.qml"
+cat > "$weather_root/qs/services/qmldir" <<'EOF'
+module qs.services
+singleton Backend 1.0 Backend.qml
+singleton Weather 1.0 Weather.qml
+singleton AxonConfig 1.0 AxonConfig.qml
+WeatherService 1.0 WeatherService.qml
+BackendTopic 1.0 BackendTopic.qml
+EOF
+
 # ClaudeUsage.qml starts no process and reads no file; only grep's status 1 (no match) passes.
 status=0
 grep -nE 'Process|FileView|bunx|ccusage|stat ' "$services/ClaudeUsage.qml" || status=$?
@@ -675,6 +764,25 @@ if [ "$tray_guard" -ne 1 ]; then
     echo "services/ or modules/: Quickshell's tray module, item type, native menu or tray singleton was found, or a file is unreadable (grep status $tray_guard)" >&2
 fi
 
+# Weather comes from axon: no file under services/ or modules/ fetches from wttr, asks QtPositioning
+# for a place, polls with getData or reads the old bar.weather keys or icon table. `bar.weather` alone
+# would match the module import qs.modules.bar.weather. A planted old line must be found first, so a
+# pattern that matches nothing cannot pass. A failure here still runs the suites below, then fails
+# the run.
+old_weather_path='wttr|QtPositioning|PositionSource|getData|WeatherIcons|options\.bar\.weather|wCode'
+planted="$imports/planted-weather.qml"
+echo '    active: Config.options.bar.weather.enable' > "$planted"
+weather_guard=0
+if ! grep -qE "$old_weather_path" "$planted"; then
+    echo "backend_tests.sh: the weather guard misses a planted old line; its pattern is broken" >&2
+    weather_guard=2
+else
+    grep -rnE "$old_weather_path" "$services" "$here/../../modules" || weather_guard=$?
+    if [ "$weather_guard" -ne 1 ]; then
+        echo "services/ or modules/: an old weather path (wttr, QtPositioning, getData, WeatherIcons, bar.weather keys) was found, or a file is unreadable (grep status $weather_guard)" >&2
+    fi
+fi
+
 status=0
 for test in tst_backend.qml tst_backend_connection.qml tst_backend_behaviour.qml \
     tst_system_clients.qml tst_config_error_toast.qml tst_config.qml tst_spin_box.qml \
@@ -700,7 +808,11 @@ QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$tray_root" \
     -input "$here/tst_tray_service.qml" || status=1
 QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$tray_root" \
     -input "$here/tst_tray_views.qml" || status=1
-if [ "$network_guard" -ne 1 ] || [ "$bluetooth_guard" -ne 1 ] || [ "$tray_guard" -ne 1 ]; then
+QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$weather_root" \
+    -input "$here/tst_weather_service.qml" || status=1
+QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$weather_root" \
+    -input "$here/tst_weather_views.qml" || status=1
+if [ "$network_guard" -ne 1 ] || [ "$bluetooth_guard" -ne 1 ] || [ "$tray_guard" -ne 1 ] || [ "$weather_guard" -ne 1 ]; then
     status=1
 fi
 exit "$status"

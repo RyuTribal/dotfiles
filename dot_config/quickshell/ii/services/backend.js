@@ -82,6 +82,46 @@ function ageText(ms, now, tr) {
     return tr("since %1").arg(tr(SHORT_WEEKDAYS[new Date(now - ms).getDay()]));
 }
 
+function isQuiet(status) {
+    return status === "ok" || status === "starting" || status === "waiting";
+}
+
+function statusText(status, tr) {
+    switch (status) {
+    case "offline":
+        return tr("Offline");
+    case "unconfigured":
+        return tr("Not configured");
+    case "stale":
+        return tr("No fresh data");
+    }
+    return tr("Error");
+}
+
+// The one line for a topic's status and error (section 32, "Offline and failure") under a widget
+// that keeps showing its last values; "" when there is nothing to say. knownAt is the newest
+// datum's time, null without data. The rows that differ per topic come from `subject`: `engine`,
+// its engine's name; `loading`, the line before the first data; `unavailable`, the line for a
+// status in trouble without data; `troubled`, the line for one with data.
+function statusLine(subject, status, errorMessage, hasData, knownAt, zoneTime, tr) {
+    if (status === "failed")
+        return errorMessage ? tr("%1 engine failed: %2").arg(subject.engine).arg(errorMessage) : tr("%1 engine failed").arg(subject.engine);
+    if (!hasData) {
+        if (status === "starting" || status === "waiting")
+            return subject.loading;
+        if (status === "ok")
+            return "";
+        if (status === "offline")
+            return tr("Offline");
+        return subject.unavailable;
+    }
+    if (status === "offline")
+        return tr("Offline, as of %1").arg(zoneTime(knownAt));
+    if (isQuiet(status))
+        return "";
+    return subject.troubled;
+}
+
 // Uptime in the bar's format from before axon (DateTime.qml): "1d, 5m", "2h",
 // "0m". Units that are zero are left out, minutes show when nothing else
 // does, and a negative input counts as 0. An unknown uptime (null) is "--",

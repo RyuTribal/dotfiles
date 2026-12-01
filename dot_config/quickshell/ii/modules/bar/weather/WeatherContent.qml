@@ -2,6 +2,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.topMenu.calendar
 import QtQuick
 import QtQuick.Layouts
 
@@ -15,12 +16,8 @@ ColumnLayout {
 
     // colOnSurfaceVariant for the popup, colOnLayer1 for the top menu tab.
     property color textColor: Appearance.colors.colOnSurfaceVariant
-
-    // Exposed so a caller can reproduce its own pre-extraction sizing quirks
-    // against these sub-items (see WeatherPopup.qml, which sizes itself off
-    // these directly rather than this root ColumnLayout's own implicit size).
-    readonly property alias headerItem: header
-    readonly property alias gridItem: gridLayout
+    // The bar's hover popup closes as the pointer leaves the bar, so only the calendar pane sets this.
+    property bool relocatable: false
 
     // Header
     ColumnLayout {
@@ -48,12 +45,43 @@ ColumnLayout {
                 }
                 color: root.textColor
             }
+
+            CalendarHeaderButton {
+                objectName: "relocateButton" // the tests find the items by these names
+                forceCircle: true
+                visible: root.relocatable && Weather.canRelocate
+                enabled: !Weather.relocating
+                tooltipText: Translation.tr("Find my location again")
+                onClicked: Weather.relocate()
+                contentItem: MaterialSymbol {
+                    text: "my_location"
+                    iconSize: Appearance.font.pixelSize.larger
+                    horizontalAlignment: Text.AlignHCenter
+                    color: root.textColor
+                }
+            }
         }
         StyledText {
             id: temp
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: root.textColor
             text: Weather.data.temp + " • " + Translation.tr("Feels like %1").arg(Weather.data.tempFeelsLike)
+        }
+        StyledText {
+            objectName: "statusLine"
+            Layout.alignment: Qt.AlignHCenter
+            visible: text !== ""
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+            text: Weather.statusLine
+        }
+        StyledText {
+            objectName: "relocateError"
+            Layout.alignment: Qt.AlignHCenter
+            visible: text !== ""
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colError
+            text: Weather.relocateError
         }
     }
 
@@ -105,5 +133,14 @@ ColumnLayout {
             symbol: "bedtime"
             value: Weather.data.sunset
         }
+    }
+
+    // Open-Meteo's licence (CC BY 4.0) and Nominatim's policy ask for this credit.
+    StyledText {
+        objectName: "attribution"
+        Layout.alignment: Qt.AlignHCenter
+        font.pixelSize: Appearance.font.pixelSize.smallest
+        color: Appearance.colors.colSubtext
+        text: Weather.placeFromOpenStreetMap ? Translation.tr("Weather data by Open-Meteo.com · © OpenStreetMap contributors") : Translation.tr("Weather data by Open-Meteo.com")
     }
 }

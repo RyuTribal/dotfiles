@@ -94,49 +94,21 @@ function codeText(errorCode, tr) {
     return "";
 }
 
-// What a status means when its error carries no message, so the bare wire word never shows.
-function statusText(status, tr) {
-    switch (status) {
-    case "offline":
-        return tr("Offline");
-    case "unconfigured":
-        return tr("Not configured");
-    case "stale":
-        return tr("No fresh data");
-    }
-    return tr("Error");
-}
-
 // The reason a topic in trouble gives: the code's own text, else the engine's message, else the
 // status's text.
 function reasonText(status, errorCode, errorMessage, tr) {
-    return codeText(errorCode, tr) || errorMessage || statusText(status, tr);
+    return codeText(errorCode, tr) || errorMessage || BackendHelpers.statusText(status, tr);
 }
 
-function isQuiet(status) {
-    return status === "ok" || status === "starting" || status === "waiting";
-}
-
-// The one line for the `claude` topic's status and error code (section 32, "Offline and
-// failure"). knownAt is the newest datum's time, null without data; "" when there is nothing to
-// say.
 function statusLine(status, errorCode, errorMessage, hasData, knownAt, zoneTime, tr) {
-    if (status === "failed")
-        return errorMessage ? tr("claude engine failed: %1").arg(errorMessage) : tr("claude engine failed");
-    if (!hasData) {
-        if (status === "starting" || status === "waiting")
-            return tr("Waiting for the first reading");
-        if (status === "ok")
-            return "";
-        if (status === "offline")
-            return tr("Offline");
-        return tr("Claude usage unavailable: %1").arg(reasonText(status, errorCode, errorMessage, tr));
-    }
-    if (status === "offline")
-        return tr("Offline, as of %1").arg(zoneTime(knownAt));
-    if (isQuiet(status))
-        return "";
-    return reasonText(status, errorCode, errorMessage, tr);
+    const reason = reasonText(status, errorCode, errorMessage, tr);
+    const subject = {
+        engine: "claude",
+        loading: tr("Waiting for the first reading"),
+        unavailable: tr("Claude usage unavailable: %1").arg(reason),
+        troubled: reason
+    };
+    return BackendHelpers.statusLine(subject, status, errorMessage, hasData, knownAt, zoneTime, tr);
 }
 
 // The status line of the `claude.stats` block: the error while the topic has one, "Waiting for the
@@ -145,8 +117,8 @@ function statusLine(status, errorCode, errorMessage, hasData, knownAt, zoneTime,
 function statsStatus(status, hasData, index, errorMessage, tr) {
     if (status === "failed")
         return errorMessage ? tr("claude engine failed: %1").arg(errorMessage) : tr("claude engine failed");
-    if (!isQuiet(status))
-        return errorMessage || statusText(status, tr);
+    if (!BackendHelpers.isQuiet(status))
+        return errorMessage || BackendHelpers.statusText(status, tr);
     if (!hasData)
         return tr("Waiting for the first reading");
     if (index === null || index === undefined || index.state !== "indexing")

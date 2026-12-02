@@ -918,10 +918,9 @@ else
 fi
 
 # The clipboard comes from axon: D19's G5 greps, over all of ii outside tests/ as G5 runs them live.
-# No file mentions cliphist, superpaste, the decode dir, search.sloppy or the race delay, and only
-# MeetingsPanel.qml sets Quickshell.clipboardText (sheet item 8 (a)). Each pattern must find a planted
-# old line first, so a pattern that matches nothing cannot pass. A failure here still runs the suites
-# below, then fails the run.
+# No file mentions cliphist, superpaste, the decode dir, search.sloppy or the race delay, and no file
+# sets Quickshell.clipboardText. Each pattern must find a planted old line first, so a pattern that
+# matches nothing cannot pass. A failure here still runs the suites below, then fails the run.
 ii="$here/../.."
 old_clipboard_path='Cliphist|cliphist|superpaste|cleanCliphistEntry|cliphistDecode|search\.sloppy|arbitraryRaceConditionDelay'
 clipboard_text='Quickshell\.clipboardText'
@@ -931,17 +930,13 @@ clipboard_guard=1
 if ! grep -qE "$old_clipboard_path" "$planted" || ! grep -qE "$clipboard_text" "$planted"; then
     echo "backend_tests.sh: the clipboard guard misses a planted old line; a pattern is broken" >&2
     clipboard_guard=2
-elif ! grep -qE "$clipboard_text" "$ii/MeetingsPanel.qml"; then
-    echo "MeetingsPanel.qml: its transcript copy no longer sets Quickshell.clipboardText (sheet item 8)" >&2
-    clipboard_guard=2
 else
     old_status=0
     grep -rnE --exclude-dir=tests "$old_clipboard_path" "$ii" || old_status=$?
-    setters="$(grep -rlE --exclude-dir=tests "$clipboard_text" "$ii")" || clipboard_guard=2
-    others="$(printf '%s\n' "$setters" | grep -vxF "$ii/MeetingsPanel.qml" || true)"
-    if [ "$old_status" -ne 1 ] || [ -n "$others" ]; then
-        printf '%s\n' "$others" | sed '/^$/d' >&2
-        echo "ii: an old clipboard path (cliphist, Superpaste, the decode dir, search.sloppy, the race delay) or a Quickshell.clipboardText outside MeetingsPanel.qml was found, or a file is unreadable (grep status $old_status)" >&2
+    setter_status=0
+    grep -rnE --exclude-dir=tests "$clipboard_text" "$ii" || setter_status=$?
+    if [ "$old_status" -ne 1 ] || [ "$setter_status" -ne 1 ]; then
+        echo "ii: an old clipboard path (cliphist, Superpaste, the decode dir, search.sloppy, the race delay) or a Quickshell.clipboardText was found, or a file is unreadable (grep status $old_status, $setter_status)" >&2
         clipboard_guard=2
     fi
 fi

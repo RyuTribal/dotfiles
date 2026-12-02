@@ -11,8 +11,8 @@ import qs.services
 // `clipboard` snapshots and clipboard.list pages through the stand-in Backend of fakes/Backend.qml: the
 // overview's clipboard rows, their actions and image rows, paging and the query clamp, which screen
 // drives the listing, the emoji, glyph, math and notification copies through clipboard.set_text, the
-// superpaste action gone, MeetingsPanel.qml still setting Quickshell.clipboardText, and the status
-// line. backend_tests.sh stages the other stand-ins under clipboard_root and says whose each is. A refusal ages with Backend.now, which the test sets; the
+// superpaste action gone, and the status line. backend_tests.sh stages the other stand-ins under
+// clipboard_root and says whose each is. A refusal ages with Backend.now, which the test sets; the
 // copy icon's 1.5 s reset and the list's 120 ms load-more throttle are real timers, waited for with
 // tryVerify and wait. Run it through backend_tests.sh.
 TestCase {
@@ -524,13 +524,5 @@ TestCase {
         });
         widget.setSearchingText("plain");
         verify(shownTexts(widget).indexOf(staleLine) < 0);
-    }
-
-    function test_meetingsPanelStillSetsQuickshellClipboardText() {
-        const request = new XMLHttpRequest();
-        request.open("GET", Qt.resolvedUrl("../../MeetingsPanel.qml"), false);
-        request.send();
-        verify(request.responseText.length > 0);
-        verify(/Quickshell\.clipboardText = content;/.test(request.responseText));
     }
 }

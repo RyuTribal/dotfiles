@@ -198,10 +198,6 @@ Item { // Bar content region
                     Layout.alignment: Qt.AlignVCenter
                 }
 
-                RecordingIndicator {
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
                 ClockWidget {
                     showDate: (Config.options.bar.verbose && root.useShortenedForm < 2)
                     Layout.alignment: Qt.AlignVCenter

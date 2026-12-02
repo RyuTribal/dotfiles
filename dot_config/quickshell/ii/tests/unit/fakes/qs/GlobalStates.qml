@@ -13,4 +13,5 @@ QtObject {
     // popups; the lock screen hides the popup window.
     property bool sidebarRightOpen: false
     property bool screenLocked: false
+    property bool overviewOpen: false
 }

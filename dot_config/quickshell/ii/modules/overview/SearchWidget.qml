@@ -11,6 +11,7 @@ import Quickshell
 import Quickshell.Io
 import "." // ensure Singleton NerdGlyphs is visible if it lives alongside this file
 import "../../services/theme.js" as ThemeLogic
+import "../../services/clipboard.js" as ClipboardText
 
 Item { // Wrapper
     id: root
@@ -23,6 +24,31 @@ Item { // Wrapper
     implicitHeight: searchWidgetContent.implicitHeight + Appearance.sizes.elevationMargin * 2
 
     property string mathResult: ""
+
+    readonly property bool clipboardMode: isClipboardSearch(searchingText)
+    property bool drivesClipboard: true
+
+    function isClipboardSearch(text) {
+        return text.startsWith(Config.options.search.prefix.clipboard);
+    }
+
+    // Every screen's widget writes the one Clipboard singleton. RestoreNone: a Binding that turns off
+    // would restore the value it saw on taking over, and on a focus switch that can land after the
+    // newly focused widget's write.
+    Binding {
+        target: Clipboard
+        property: "listing"
+        value: root.clipboardMode && GlobalStates.overviewOpen
+        when: root.drivesClipboard
+        restoreMode: Binding.RestoreNone
+    }
+    Binding {
+        target: Clipboard
+        property: "query"
+        value: ClipboardText.clampQuery(root.searchingText.slice(Config.options.search.prefix.clipboard.length))
+        when: root.drivesClipboard && root.clipboardMode
+        restoreMode: Binding.RestoreNone
+    }
 
     // --- Paging state for Nerd Fonts (result limiting + load-more) ---
     property var glyphAll: []          // full fuzzy set
@@ -168,19 +194,6 @@ Item { // Wrapper
             action: "light",
             execute: () => {
                 Theme.setMode("light");
-            }
-        },
-        {
-            action: "superpaste",
-            execute: args => {
-                if (!/^(\d+)/.test(args.trim())) {
-                    Quickshell.execDetached(["notify-send", Translation.tr("Superpaste"), Translation.tr("Usage: <tt>%1superpaste NUM_OF_ENTRIES[i]</tt>\nSupply <tt>i</tt> when you want images\nExamples:\n<tt>%1superpaste 4i</tt> for the last 4 images\n<tt>%1superpaste 7</tt> for the last 7 entries").arg(Config.options.search.prefix.action), "-a", "Shell"]);
-                    return;
-                }
-                const syntaxMatch = /^(?:(\d+)(i)?)/.exec(args.trim());
-                const count = syntaxMatch[1] ? parseInt(syntaxMatch[1]) : 1;
-                const isImage = !!syntaxMatch[2];
-                Cliphist.superpaste(count, isImage);
             }
         },
         {
@@ -330,7 +343,7 @@ Item { // Wrapper
                     Layout.leftMargin: 15
                     iconSize: Appearance.font.pixelSize.huge
                     color: Appearance.m3colors.m3onSurface
-                    text: root.searchingText.startsWith(Config.options.search.prefix.clipboard) ? 'content_paste_search' : 'search'
+                    text: root.clipboardMode ? 'content_paste_search' : 'search'
                 }
                 TextField {
                     id: searchInput
@@ -389,6 +402,18 @@ Item { // Wrapper
                 }
             }
 
+            StyledText {
+                id: clipboardNotice
+                visible: root.clipboardMode && clipboardNotice.text !== ""
+                Layout.fillWidth: true
+                Layout.leftMargin: 15
+                Layout.rightMargin: 15
+                Layout.bottomMargin: 10
+                wrapMode: Text.Wrap
+                color: Appearance.colors.colSubtext
+                text: Clipboard.notice
+            }
+
             Rectangle {
                 visible: root.showResults
                 Layout.fillWidth: true
@@ -415,7 +440,9 @@ Item { // Wrapper
                     repeat: false
                     onTriggered: {
                         const glyphPrefix = Config?.options?.search?.prefix?.glyphs ?? ".";
-                        if (root.searchingText.startsWith(glyphPrefix))
+                        if (root.clipboardMode)
+                            Clipboard.fetchMore();
+                        else if (root.searchingText.startsWith(glyphPrefix))
                             root.loadMoreGlyphs();
                     }
                 }
@@ -446,42 +473,34 @@ Item { // Wrapper
                         if (root.searchingText == "")
                             return [];
 
-                        if (root.searchingText.startsWith(Config.options.search.prefix.clipboard)) {
-                            const searchString = root.searchingText.slice(Config.options.search.prefix.clipboard.length);
-                            return Cliphist.fuzzyQuery(searchString).map(entry => {
-                                return {
-                                    cliphistRawString: entry,
-                                    name: StringUtils.cleanCliphistEntry(entry),
-                                    clickActionName: "",
-                                    type: `#${entry.match(/^\s*(\S+)/)[1] || ""}`,
-                                    execute: () => {
-                                        Cliphist.copy(entry);
+                        if (root.isClipboardSearch(root.searchingText)) {
+                            return Clipboard.results.map(item => {
+                                const row = ClipboardText.rowOf(item);
+                                row.execute = () => Clipboard.copy(item.id);
+                                row.actions = [
+                                    {
+                                        name: "Copy",
+                                        materialIcon: "content_copy",
+                                        execute: () => Clipboard.copy(item.id)
                                     },
-                                    actions: [
-                                        {
-                                            name: "Copy",
-                                            materialIcon: "content_copy",
-                                            execute: () => Cliphist.copy(entry)
-                                        },
-                                        {
-                                            name: "Delete",
-                                            materialIcon: "delete",
-                                            execute: () => Cliphist.deleteEntry(entry)
-                                        }
-                                    ]
-                                };
-                            }).filter(Boolean);
+                                    {
+                                        name: "Delete",
+                                        materialIcon: "delete",
+                                        execute: () => Clipboard.deleteEntry(item.id)
+                                    }
+                                ];
+                                return row;
+                            });
                         } else if (root.searchingText.startsWith(Config.options.search.prefix.emojis)) {
                             const searchString = root.searchingText.slice(Config.options.search.prefix.emojis.length);
                             return Emojis.fuzzyQuery(searchString).map(entry => {
                                 return {
-                                    cliphistRawString: entry,
                                     bigText: entry.match(/^\s*(\S+)/)[1] || "",
                                     name: entry.replace(/^\s*\S+\s+/, ""),
                                     clickActionName: "",
                                     type: "Emoji",
                                     execute: () => {
-                                        Quickshell.clipboardText = entry.match(/^\s*(\S+)/)[1];
+                                        Clipboard.setText(entry.match(/^\s*(\S+)/)[1], null);
                                     }
                                 };
                             }).filter(Boolean);
@@ -535,21 +554,21 @@ Item { // Wrapper
                                         clickActionName: "",
                                         type: "Nerd Font",
                                         execute: () => {
-                                            Quickshell.clipboardText = glyph;
+                                            Clipboard.setText(glyph, null);
                                         },
                                         actions: [
                                             {
                                                 name: "Copy glyph",
                                                 materialIcon: "content_copy",
                                                 execute: () => {
-                                                    Quickshell.clipboardText = glyph;
+                                                    Clipboard.setText(glyph, null);
                                                 }
                                             },
                                             nfId ? {
                                                 name: "Copy class",
                                                 materialIcon: "sell",
                                                 execute: () => {
-                                                    Quickshell.clipboardText = nfId;
+                                                    Clipboard.setText(nfId, null);
                                                 }
                                             } : null].filter(Boolean)
                                     };
@@ -576,7 +595,7 @@ Item { // Wrapper
                             fontType: "monospace",
                             materialSymbol: 'calculate',
                             execute: () => {
-                                Quickshell.clipboardText = root.mathResult;
+                                Clipboard.setText(root.mathResult, null);
                             }
                         };
                         const commandResultObject = {
@@ -666,7 +685,7 @@ Item { // Wrapper
                     anchors.left: parent?.left
                     anchors.right: parent?.right
                     entry: modelData
-                    query: root.searchingText.startsWith(Config.options.search.prefix.clipboard) ? root.searchingText.slice(Config.options.search.prefix.clipboard.length) : root.searchingText
+                    query: root.clipboardMode ? root.searchingText.slice(Config.options.search.prefix.clipboard.length) : root.searchingText
                 }
             }
         }

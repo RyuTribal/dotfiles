@@ -57,7 +57,6 @@ ShellRoot {
     Component.onCompleted: {
         Theme.reportsIris = true // the main shell alone reports its iris.json loads to axon
         Theme.reload()
-        Cliphist.refresh()
     }
 
     LazyLoader { active: enableBar && Config.ready && !Config.options.bar.vertical; component: Bar {} }

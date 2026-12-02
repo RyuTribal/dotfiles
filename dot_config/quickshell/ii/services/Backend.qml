@@ -187,7 +187,7 @@ Singleton {
         }
         if (frame === null || typeof frame !== "object" || Array.isArray(frame)) {
             // A daemon bug. Closing and reconnecting resubscribes, which is a full resync.
-            console.error("axon: unparseable frame", line.slice(0, 200));
+            _writeError("unparseable frame of " + line.length + " characters");
             _close();
             return;
         }

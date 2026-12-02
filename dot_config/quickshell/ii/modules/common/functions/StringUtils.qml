@@ -218,10 +218,6 @@ Singleton {
         return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function cleanCliphistEntry(str: string): string {
-        return str.replace(/^\d+\t/, "");
-    }
-
     /**
      * Formats a `df`-style raw-KB availability figure as GiB with one
      * decimal, e.g. 7960000 -> "7.6G". Shared by the bar's ResourcesPopup

@@ -10,7 +10,7 @@ import Quickshell
  */
 Singleton {
     id: root
-    property bool sloppySearch: Config.options?.search.sloppy ?? false
+    property bool sloppySearch: AxonConfig.value("clipboard.search.matcher") === "levenshtein"
     property real scoreThreshold: 0.2
     property var substitutions: ({
         "code-url-handler": "visual-studio-code",

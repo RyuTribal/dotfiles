@@ -23,7 +23,7 @@ RippleButton {
     property string itemClickActionName: entry?.clickActionName
     property string bigText: entry?.bigText ?? ""
     property string materialSymbol: entry?.materialSymbol ?? ""
-    property string cliphistRawString: entry?.cliphistRawString ?? ""
+    property var clipboardItem: entry?.clipboardItem ?? null
     
     visible: root.entryShown
     property int horizontalMargin: 10
@@ -164,9 +164,10 @@ RippleButton {
                 text: root.itemType
             }
             RowLayout {
-                Loader { // Checkmark for copied clipboard entry
-                    visible: itemName == Quickshell.clipboardText && root.cliphistRawString
-                    active: itemName == Quickshell.clipboardText && root.cliphistRawString
+                Loader {
+                    readonly property bool current: root.clipboardItem !== null && root.clipboardItem.id === Clipboard.currentId
+                    visible: current
+                    active: current
                     sourceComponent: Rectangle {
                         implicitWidth: activeText.implicitHeight
                         implicitHeight: activeText.implicitHeight
@@ -202,10 +203,10 @@ RippleButton {
                 }
             }
             Loader { // Clipboard image preview
-                active: root.cliphistRawString && Cliphist.entryIsImage(root.cliphistRawString)
-                sourceComponent: CliphistImage {
+                active: root.clipboardItem !== null && root.clipboardItem.kind === "image"
+                sourceComponent: ClipboardImage {
                     Layout.fillWidth: true
-                    entry: root.cliphistRawString
+                    entry: root.clipboardItem
                     maxWidth: contentColumn.width
                     maxHeight: 140
                 }
@@ -233,8 +234,8 @@ RippleButton {
                 delegate: RippleButton {
                     id: actionButton
                     required property var modelData
-                    property string iconName: modelData.icon
-                    property string materialIconName: modelData.materialIcon
+                    property string iconName: modelData.icon ?? ""
+                    property string materialIconName: modelData.materialIcon ?? ""
                     implicitHeight: 34
                     implicitWidth: 34
 

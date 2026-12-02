@@ -38,6 +38,9 @@
 # backend.js. tst_network_service.qml loads Network.qml as NetworkService the same way, beside
 # backend.js. tst_bluetooth_service.qml loads BluetoothStatus.qml as BluetoothStatusService the same
 # way, beside backend.js.
+# tst_clipboard_service.qml loads Clipboard.qml as ClipboardService the same way, beside clipboard.js and
+# backend.js. tst_clipboard_views.qml and tst_search_matcher.qml run over their own import root,
+# clipboard_root below; the views read the real Clipboard singleton.
 # tst_config.qml tests the real modules/common/Config.qml, so it gets its own module, ConfigUnderTest:
 # Config.qml sits there beside fakes/Directories.qml, over the stand-in FileView of fakes/Quickshell/Io.
 
@@ -111,7 +114,7 @@ cp "$services/BackendTopic.qml" "$services/BackendList.qml" "$services/SystemInf
     "$services/FaviconCache.qml" "$services/ResourceUsage.qml" "$services/backend.js" \
     "$services/sweep.js" "$services/claude.js" "$services/notifications.js" "$services/power.js" \
     "$services/audio.js" "$services/osd.js" "$services/OsdDeadline.qml" "$services/brightness.js" \
-    "$services/BrightnessOutput.qml" "$here/../../ConfigErrorToast.qml" "$module/"
+    "$services/BrightnessOutput.qml" "$services/clipboard.js" "$here/../../ConfigErrorToast.qml" "$module/"
 cp "$here/fakes/Backend.qml" "$here/fakes/Translation.qml" "$here/fakes/brightness/Hypr.qml" "$module/"
 grep -v '^pragma Singleton$' "$services/Sweep.qml" > "$module/SweepService.qml"
 grep -v '^pragma Singleton$' "$services/Notifications.qml" > "$module/NotificationsService.qml"
@@ -126,6 +129,7 @@ grep -v '^pragma Singleton$' "$services/Hyprsunset.qml" > "$module/HyprsunsetSer
 grep -v '^pragma Singleton$' "$services/MprisController.qml" > "$module/MprisControllerService.qml"
 grep -v '^pragma Singleton$' "$services/Network.qml" > "$module/NetworkService.qml"
 grep -v '^pragma Singleton$' "$services/BluetoothStatus.qml" > "$module/BluetoothStatusService.qml"
+grep -v '^pragma Singleton$' "$services/Clipboard.qml" > "$module/ClipboardService.qml"
 cat > "$module/qmldir" <<'EOF'
 module ShellUnderTest
 singleton Backend 1.0 Backend.qml
@@ -151,6 +155,7 @@ HyprsunsetService 1.0 HyprsunsetService.qml
 MprisControllerService 1.0 MprisControllerService.qml
 NetworkService 1.0 NetworkService.qml
 BluetoothStatusService 1.0 BluetoothStatusService.qml
+ClipboardService 1.0 ClipboardService.qml
 singleton Hypr 1.0 Hypr.qml
 singleton Translation 1.0 Translation.qml
 EOF
@@ -723,6 +728,135 @@ WeatherService 1.0 WeatherService.qml
 BackendTopic 1.0 BackendTopic.qml
 EOF
 
+# tst_clipboard_views.qml loads the real SearchWidget.qml and SearchItem.qml as qs.modules.overview, and
+# NotificationItem.qml and ClipboardImage.qml as qs.modules.common.widgets, over the real
+# services/Clipboard.qml singleton fed `clipboard` frames through the stand-in Backend, with the real
+# AppSearch, Emojis, AxonConfig, BackendTopic and BackendList. tst_search_matcher.qml loads the real
+# ServicesConfig.qml and FollowedWrites.qml, and checks that AppSearch and Emojis follow the matcher in
+# `config` frames. Those names clash with the modules above, so both run over this import root.
+# Quickshell, DesktopEntries, Config, Appearance, Theme, NerdGlyphs, Todo, Notifications, FileView,
+# StdioCollector, RippleButton, Favicon, StyledFlickable and MaterialTextArea are fakes/clipboard's;
+# MaterialSymbol, StyledText, StyledToolTip, the settings page frame and ConfigSwitch are the stand-ins
+# of the other suites, and GlobalStates is fakes/qs's. Quickshell's execDetached and clipboardText only
+# record. Process is
+# fakes/Quickshell/Io's, whose ProcessProbe lists every process a view starts. Quickshell.Hyprland holds
+# only fakes/network/Unused.qml.
+clipboard_root="$imports/clipboard"
+mkdir -p "$clipboard_root/Quickshell/Io" "$clipboard_root/Quickshell/Widgets" "$clipboard_root/Quickshell/Hyprland" \
+    "$clipboard_root/qs/modules/common/functions" "$clipboard_root/qs/modules/common/widgets" \
+    "$clipboard_root/qs/modules/overview" "$clipboard_root/qs/modules/settings" "$clipboard_root/qs/services"
+cp "$here/fakes/clipboard/Quickshell.qml" "$here/fakes/Quickshell/Singleton.qml" "$here/fakes/scriptmodel/ScriptModel.qml" \
+    "$here/fakes/clipboard/DesktopEntries.qml" "$here/fakes/clipboard/DesktopEntry.qml" "$clipboard_root/Quickshell/"
+cat > "$clipboard_root/Quickshell/qmldir" <<'EOF'
+module Quickshell
+singleton Quickshell 1.0 Quickshell.qml
+Singleton 1.0 Singleton.qml
+ScriptModel 1.0 ScriptModel.qml
+singleton DesktopEntries 1.0 DesktopEntries.qml
+DesktopEntry 1.0 DesktopEntry.qml
+EOF
+cp "$here/fakes/Quickshell/Io/Process.qml" "$here/fakes/Quickshell/Io/ProcessProbe.qml" \
+    "$here/fakes/clipboard/StdioCollector.qml" "$here/fakes/Quickshell/Io/SplitParser.qml" \
+    "$here/fakes/clipboard/FileView.qml" "$clipboard_root/Quickshell/Io/"
+cat > "$clipboard_root/Quickshell/Io/qmldir" <<'EOF'
+module Quickshell.Io
+Process 1.0 Process.qml
+StdioCollector 1.0 StdioCollector.qml
+SplitParser 1.0 SplitParser.qml
+FileView 1.0 FileView.qml
+singleton ProcessProbe 1.0 ProcessProbe.qml
+EOF
+cp "$here/fakes/Quickshell/Widgets/IconImage.qml" "$clipboard_root/Quickshell/Widgets/"
+printf 'module Quickshell.Widgets\nIconImage 1.0 IconImage.qml\n' > "$clipboard_root/Quickshell/Widgets/qmldir"
+cp "$here/fakes/network/Unused.qml" "$clipboard_root/Quickshell/Hyprland/"
+printf 'module Quickshell.Hyprland\nUnused 1.0 Unused.qml\n' > "$clipboard_root/Quickshell/Hyprland/qmldir"
+cp "$here/fakes/qs/GlobalStates.qml" "$here/fakes/Translation.qml" "$clipboard_root/qs/"
+cat > "$clipboard_root/qs/qmldir" <<'EOF'
+module qs
+singleton GlobalStates 1.0 GlobalStates.qml
+singleton Translation 1.0 Translation.qml
+EOF
+cp "$here/fakes/clipboard/Appearance.qml" "$here/fakes/clipboard/Config.qml" "$here/fakes/qs/modules/common/Directories.qml" \
+    "$clipboard_root/qs/modules/common/"
+cat > "$clipboard_root/qs/modules/common/qmldir" <<'EOF'
+module qs.modules.common
+singleton Appearance 1.0 Appearance.qml
+singleton Config 1.0 Config.qml
+singleton Directories 1.0 Directories.qml
+EOF
+cp "$functions/StringUtils.qml" "$functions/ColorUtils.qml" "$functions/Fuzzy.qml" "$functions/fuzzysort.js" \
+    "$functions/Levendist.qml" "$functions/levendist.js" "$clipboard_root/qs/modules/common/functions/"
+cat > "$clipboard_root/qs/modules/common/functions/qmldir" <<'EOF'
+module qs.modules.common.functions
+singleton StringUtils 1.0 StringUtils.qml
+singleton ColorUtils 1.0 ColorUtils.qml
+singleton Fuzzy 1.0 Fuzzy.qml
+singleton Levendist 1.0 Levendist.qml
+EOF
+cp "$widgets/ClipboardImage.qml" "$widgets/NotificationItem.qml" "$widgets/NotificationActionButton.qml" \
+    "$widgets/DragManager.qml" "$widgets/PointingHandInteraction.qml" "$widgets/PointingHandLinkHover.qml" \
+    "$here/fakes/spinbox/MaterialSymbol.qml" "$here/fakes/network/widgets/StyledText.qml" \
+    "$here/fakes/notifications/StyledToolTip.qml" "$here/fakes/notifications/StyledRectangularShadow.qml" \
+    "$here/fakes/notifications/NotificationAppIcon.qml" \
+    "$here"/fakes/clipboard/widgets/*.qml "$here"/fakes/weather/settings/Content*.qml \
+    "$here/fakes/weather/settings/ConfigRow.qml" "$here/fakes/knobs/ConfigSwitch.qml" "$clipboard_root/qs/modules/common/widgets/"
+cat > "$clipboard_root/qs/modules/common/widgets/qmldir" <<'EOF'
+module qs.modules.common.widgets
+ClipboardImage 1.0 ClipboardImage.qml
+NotificationItem 1.0 NotificationItem.qml
+NotificationActionButton 1.0 NotificationActionButton.qml
+DragManager 1.0 DragManager.qml
+PointingHandInteraction 1.0 PointingHandInteraction.qml
+PointingHandLinkHover 1.0 PointingHandLinkHover.qml
+MaterialSymbol 1.0 MaterialSymbol.qml
+StyledText 1.0 StyledText.qml
+StyledToolTip 1.0 StyledToolTip.qml
+StyledRectangularShadow 1.0 StyledRectangularShadow.qml
+NotificationAppIcon 1.0 NotificationAppIcon.qml
+RippleButton 1.0 RippleButton.qml
+Favicon 1.0 Favicon.qml
+StyledFlickable 1.0 StyledFlickable.qml
+MaterialTextArea 1.0 MaterialTextArea.qml
+ContentPage 1.0 ContentPage.qml
+ContentSection 1.0 ContentSection.qml
+ContentSubsection 1.0 ContentSubsection.qml
+ConfigRow 1.0 ConfigRow.qml
+ConfigSwitch 1.0 ConfigSwitch.qml
+EOF
+cp "$here/../../modules/overview/SearchWidget.qml" "$here/../../modules/overview/SearchItem.qml" \
+    "$clipboard_root/qs/modules/overview/"
+cat > "$clipboard_root/qs/modules/overview/qmldir" <<'EOF'
+module qs.modules.overview
+SearchWidget 1.0 SearchWidget.qml
+SearchItem 1.0 SearchItem.qml
+EOF
+cp "$here/../../modules/settings/ServicesConfig.qml" "$here/../../modules/settings/FollowedWrites.qml" \
+    "$here/fakes/clipboard/BackendSpinBox.qml" "$clipboard_root/qs/modules/settings/"
+cat > "$clipboard_root/qs/modules/settings/qmldir" <<'EOF'
+module qs.modules.settings
+ServicesConfig 1.0 ServicesConfig.qml
+FollowedWrites 1.0 FollowedWrites.qml
+BackendSpinBox 1.0 BackendSpinBox.qml
+EOF
+cp "$services/Clipboard.qml" "$services/clipboard.js" "$services/AxonConfig.qml" "$services/AppSearch.qml" \
+    "$services/Emojis.qml" "$services/BackendTopic.qml" "$services/BackendList.qml" "$services/backend.js" \
+    "$services/theme.js" "$here/fakes/Backend.qml" "$here/fakes/clipboard/Theme.qml" "$here/fakes/clipboard/NerdGlyphs.qml" \
+    "$here/fakes/clipboard/Todo.qml" "$here/fakes/clipboard/Notifications.qml" "$clipboard_root/qs/services/"
+cat > "$clipboard_root/qs/services/qmldir" <<'EOF'
+module qs.services
+singleton Backend 1.0 Backend.qml
+singleton Clipboard 1.0 Clipboard.qml
+singleton AxonConfig 1.0 AxonConfig.qml
+singleton AppSearch 1.0 AppSearch.qml
+singleton Emojis 1.0 Emojis.qml
+singleton Theme 1.0 Theme.qml
+singleton NerdGlyphs 1.0 NerdGlyphs.qml
+singleton Todo 1.0 Todo.qml
+singleton Notifications 1.0 Notifications.qml
+BackendTopic 1.0 BackendTopic.qml
+BackendList 1.0 BackendList.qml
+EOF
+
 # ClaudeUsage.qml starts no process and reads no file; only grep's status 1 (no match) passes.
 status=0
 grep -nE 'Process|FileView|bunx|ccusage|stat ' "$services/ClaudeUsage.qml" || status=$?
@@ -783,6 +917,35 @@ else
     fi
 fi
 
+# The clipboard comes from axon: D19's G5 greps, over all of ii outside tests/ as G5 runs them live.
+# No file mentions cliphist, superpaste, the decode dir, search.sloppy or the race delay, and only
+# MeetingsPanel.qml sets Quickshell.clipboardText (sheet item 8 (a)). Each pattern must find a planted
+# old line first, so a pattern that matches nothing cannot pass. A failure here still runs the suites
+# below, then fails the run.
+ii="$here/../.."
+old_clipboard_path='Cliphist|cliphist|superpaste|cleanCliphistEntry|cliphistDecode|search\.sloppy|arbitraryRaceConditionDelay'
+clipboard_text='Quickshell\.clipboardText'
+planted="$imports/planted-clipboard.qml"
+printf '        Cliphist.refresh()\n        Quickshell.clipboardText = content;\n' > "$planted"
+clipboard_guard=1
+if ! grep -qE "$old_clipboard_path" "$planted" || ! grep -qE "$clipboard_text" "$planted"; then
+    echo "backend_tests.sh: the clipboard guard misses a planted old line; a pattern is broken" >&2
+    clipboard_guard=2
+elif ! grep -qE "$clipboard_text" "$ii/MeetingsPanel.qml"; then
+    echo "MeetingsPanel.qml: its transcript copy no longer sets Quickshell.clipboardText (sheet item 8)" >&2
+    clipboard_guard=2
+else
+    old_status=0
+    grep -rnE --exclude-dir=tests "$old_clipboard_path" "$ii" || old_status=$?
+    setters="$(grep -rlE --exclude-dir=tests "$clipboard_text" "$ii")" || clipboard_guard=2
+    others="$(printf '%s\n' "$setters" | grep -vxF "$ii/MeetingsPanel.qml" || true)"
+    if [ "$old_status" -ne 1 ] || [ -n "$others" ]; then
+        printf '%s\n' "$others" | sed '/^$/d' >&2
+        echo "ii: an old clipboard path (cliphist, Superpaste, the decode dir, search.sloppy, the race delay) or a Quickshell.clipboardText outside MeetingsPanel.qml was found, or a file is unreadable (grep status $old_status)" >&2
+        clipboard_guard=2
+    fi
+fi
+
 status=0
 for test in tst_backend.qml tst_backend_connection.qml tst_backend_behaviour.qml \
     tst_system_clients.qml tst_config_error_toast.qml tst_config.qml tst_spin_box.qml \
@@ -792,7 +955,7 @@ for test in tst_backend.qml tst_backend_connection.qml tst_backend_behaviour.qml
     tst_claude_indicator.qml tst_notifications.qml tst_notifications_service.qml tst_power.qml \
     tst_power_service.qml tst_audio.qml tst_audio_service.qml tst_backend_slider.qml tst_osd.qml \
     tst_brightness.qml tst_brightness_service.qml tst_hyprsunset_service.qml \
-    tst_mpris_controller.qml tst_network_service.qml tst_bluetooth_service.qml; do
+    tst_mpris_controller.qml tst_network_service.qml tst_bluetooth_service.qml tst_clipboard_service.qml; do
     QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$here/fakes" -import "$imports" \
         -input "$here/$test" || status=1
 done
@@ -812,7 +975,12 @@ QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$weather_root"
     -input "$here/tst_weather_service.qml" || status=1
 QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$weather_root" \
     -input "$here/tst_weather_views.qml" || status=1
-if [ "$network_guard" -ne 1 ] || [ "$bluetooth_guard" -ne 1 ] || [ "$tray_guard" -ne 1 ] || [ "$weather_guard" -ne 1 ]; then
+QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$clipboard_root" \
+    -input "$here/tst_clipboard_views.qml" || status=1
+QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$clipboard_root" \
+    -input "$here/tst_search_matcher.qml" || status=1
+if [ "$network_guard" -ne 1 ] || [ "$bluetooth_guard" -ne 1 ] || [ "$tray_guard" -ne 1 ] || [ "$weather_guard" -ne 1 ] ||
+    [ "$clipboard_guard" -ne 1 ]; then
     status=1
 fi
 exit "$status"

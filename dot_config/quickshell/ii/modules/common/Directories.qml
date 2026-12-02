@@ -29,12 +29,10 @@ Singleton {
     // axond's active theme generation, $XDG_STATE_HOME/axon/theme/current: the generic state dir, since
     // `state` above carries the app name.
     property string axonThemeCurrent: FileUtils.trimFileProtocol(`${StandardPaths.standardLocations(StandardPaths.GenericStateLocation)[0]}/axon/theme/current`)
-    property string cliphistDecode: FileUtils.trimFileProtocol(`/tmp/quickshell/media/cliphist`)
     property string screenshotTemp: "/tmp/quickshell/media/screenshot"
     // Cleanup on init
     Component.onCompleted: {
         Quickshell.execDetached(["mkdir", "-p", `${shellConfig}`])
         Quickshell.execDetached(["mkdir", "-p", `${favicons}`])
-        Quickshell.execDetached(["bash", "-c", `rm -rf '${cliphistDecode}'; mkdir -p '${cliphistDecode}'`])
     }
 }

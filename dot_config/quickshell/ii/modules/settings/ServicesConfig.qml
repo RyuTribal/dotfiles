@@ -123,15 +123,30 @@ ContentPage {
         icon: "search"
         title: Translation.tr("Search")
 
+        FollowedWrites {
+            id: matcherWrites
+            topicValue: AxonConfig.value("clipboard.search.matcher")
+            send: (value, done) => AxonConfig.set("clipboard.search.matcher", value, done)
+        }
         ConfigSwitch {
+            id: matcherSwitch
             text: Translation.tr("Use Levenshtein distance-based algorithm instead of fuzzy")
-            checked: Config.options.search.sloppy
-            onCheckedChanged: {
-                Config.options.search.sloppy = checked;
+            enabled: AxonConfig.writable
+            checked: matcherWrites.shown === "levenshtein"
+            // ConfigSwitch flips `checked` on a click, which drops the binding: bind it again.
+            onClicked: {
+                matcherWrites.write(matcherWrites.shown === "levenshtein" ? "fuzzy" : "levenshtein");
+                matcherSwitch.checked = Qt.binding(() => matcherWrites.shown === "levenshtein");
             }
             StyledToolTip {
                 content: Translation.tr("Could be better if you make a ton of typos,\nbut results can be weird and might not work with acronyms\n(e.g. \"GIMP\" might not give you the paint program)")
             }
+        }
+        StyledText {
+            id: matcherError
+            visible: matcherError.text !== ""
+            color: Appearance.colors.colError
+            text: AxonConfig.known ? matcherWrites.errorText : "axon unreachable"
         }
 
         ContentSubsection {

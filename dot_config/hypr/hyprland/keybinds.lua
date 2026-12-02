@@ -54,7 +54,7 @@ hl.bind("CTRL+SUPER + R", hl.dsp.exec_cmd("killall ags agsv1 gjs qs quickshell; 
 
 --#! Utilities
 -- Screenshot, Record, OCR, Color picker, Clipboard history
-hl.bind("SUPER + V", hl.dsp.exec_cmd("qs -c $qsConfig ipc call TEST_ALIVE || pkill fuzzel || cliphist list | fuzzel --match-mode fzf --dmenu | cliphist decode | wl-copy"), { description = "Copy clipboard history entry" }) -- [hidden] Clipboard history >> clipboard (fallback)
+hl.bind("SUPER + V", hl.dsp.exec_cmd([[qs -c $qsConfig ipc call TEST_ALIVE || pkill fuzzel || axon call clipboard.list collection=history limit=500 --json | jq -r '.result.items[] | "\(.id)\t\(.preview)"' | fuzzel --match-mode fzf --dmenu | cut -f1 | xargs -r -I{} axon call clipboard.copy 'id="{}"']]), { description = "Copy clipboard history entry (axon)" }) -- [hidden] Clipboard history >> clipboard (fallback)
 hl.bind("SUPER + Period", hl.dsp.exec_cmd("qs -c $qsConfig ipc call TEST_ALIVE || pkill fuzzel || ~/.config/hypr/hyprland/scripts/fuzzel-emoji.sh copy"), { description = "Copy an emoji" }) -- [hidden] Emoji >> clipboard (fallback)
 hl.bind("SUPER+SHIFT + S", hl.dsp.exec_cmd("qs -p ~/.config/quickshell/$qsConfig/screenshot.qml || pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent"), { description = "Screen snip" }) -- Screen snip
 -- OCR

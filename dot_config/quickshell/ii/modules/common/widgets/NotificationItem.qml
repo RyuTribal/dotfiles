@@ -4,7 +4,6 @@ import qs.services
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Hyprland
 
 Item { // Notification item area
@@ -238,13 +237,14 @@ Item { // Notification item area
 
                     RowLayout {
                         id: actionRowLayout
+                        readonly property real halfRowWidth: (actionsFlickable.width - actionRowLayout.spacing) / 2
                         Layout.alignment: Qt.AlignBottom
 
                         NotificationActionButton {
                             Layout.fillWidth: true
                             buttonText: Translation.tr("Close")
                             urgency: notificationObject.urgency
-                            implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
+                            implicitWidth: (notificationObject.actions.length == 0) ? actionRowLayout.halfRowWidth : 
                                 (contentItem.implicitWidth + leftPadding + rightPadding)
 
                             onClicked: {
@@ -276,13 +276,17 @@ Item { // Notification item area
                         NotificationActionButton {
                             Layout.fillWidth: true
                             urgency: notificationObject.urgency
-                            implicitWidth: (notificationObject.actions.length == 0) ? ((actionsFlickable.width - actionRowLayout.spacing) / 2) : 
+                            implicitWidth: (notificationObject.actions.length == 0) ? actionRowLayout.halfRowWidth : 
                                 (contentItem.implicitWidth + leftPadding + rightPadding)
 
                             onClicked: {
-                                Quickshell.clipboardText = notificationObject.body
-                                copyIcon.text = "inventory"
-                                copyIconTimer.restart()
+                                if (notificationObject.body === "")
+                                    return;
+                                Clipboard.setText(notificationObject.body, (ok, reason) => {
+                                    copyIcon.text = ok ? "inventory" : "error";
+                                    copyReason.text = reason;
+                                    copyIconTimer.restart();
+                                });
                             }
 
                             Timer {
@@ -291,16 +295,28 @@ Item { // Notification item area
                                 repeat: false
                                 onTriggered: {
                                     copyIcon.text = "content_copy"
+                                    copyReason.text = "";
                                 }
                             }
 
-                            contentItem: MaterialSymbol {
-                                id: copyIcon
-                                iconSize: Appearance.font.pixelSize.large
-                                horizontalAlignment: Text.AlignHCenter
-                                color: (notificationObject.urgency === "critical") ?
-                                    Appearance.m3colors.m3onSurfaceVariant : Appearance.m3colors.m3onSurface
-                                text: "content_copy"
+                            contentItem: RowLayout {
+                                MaterialSymbol {
+                                    id: copyIcon
+                                    Layout.fillWidth: copyReason.text === ""
+                                    iconSize: Appearance.font.pixelSize.large
+                                    horizontalAlignment: Text.AlignHCenter
+                                    color: (notificationObject.urgency === "critical") ?
+                                        Appearance.m3colors.m3onSurfaceVariant : Appearance.m3colors.m3onSurface
+                                    text: "content_copy"
+                                }
+                                StyledText {
+                                    id: copyReason
+                                    visible: text !== ""
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: actionRowLayout.halfRowWidth
+                                    elide: Text.ElideRight
+                                    color: copyIcon.color
+                                }
                             }
                         }
                         

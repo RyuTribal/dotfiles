@@ -139,6 +139,7 @@ Scope {
                 SearchWidget {
                     id: searchWidget
                     Layout.alignment: Qt.AlignHCenter
+                    drivesClipboard: root.monitorIsFocused
                     onSearchingTextChanged: text => {
                         root.searchingText = searchingText;
                     }

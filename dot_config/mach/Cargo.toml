@@ -1,7 +1,0 @@
-[workspace]
-resolver = "2"
-members = ["engines/sweep", "engines/telegram", "engines/meet", "machd", "mach"]
-
-[profile.release]
-lto = true
-strip = true

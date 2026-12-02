@@ -70,7 +70,6 @@ hl.bind("CTRL+ALT + R", hl.dsp.exec_cmd("~/.config/hypr/hyprland/scripts/record.
 hl.bind("SUPER+SHIFT+ALT + R", hl.dsp.exec_cmd("~/.config/hypr/hyprland/scripts/record.sh --fullscreen-sound"), { description = "Record screen (with sound)" }) -- Record screen (with sound)
 -- AI
 -- bindd = Super+Shift+Alt, mouse:273, Generate AI summary for selected text, exec, ~/.config/hypr/hyprland/scripts/ai/primary-buffer-query.sh # AI summary for selected text
-hl.bind("SUPER + M", hl.dsp.exec_cmd("~/.config/hypr/hyprland/scripts/new_md_note.sh"), { description = "Create or open a daily note" })
 
 -- Hyprland
 hl.bind("SUPER+SHIFT + E", hl.dsp.exec_cmd("kitty -1 -e fish -ic 'nvim ~/.config/hypr/hyprland/keybinds.lua'"), { description = "Edit hyprland binds" })

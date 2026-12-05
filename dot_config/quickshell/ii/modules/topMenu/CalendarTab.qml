@@ -9,18 +9,17 @@ import QtQuick.Layouts
 
 RowLayout {
     spacing: 10
+    Keys.forwardTo: [calendarList]
 
-    // Calendar pane (60%)
-    Rectangle {
+    Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.horizontalStretchFactor: 3
-        color: Appearance.colors.colLayer1
-        radius: Appearance.rounding.normal
         clip: true
 
-        CalendarWidget {
-            anchors.centerIn: parent
+        CalendarList {
+            id: calendarList
+            anchors.fill: parent
         }
     }
 
@@ -38,7 +37,8 @@ RowLayout {
         clip: true
 
         WeatherContent {
-            anchors.centerIn: parent
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width
             textColor: Appearance.colors.colOnLayer1
             relocatable: true
         }

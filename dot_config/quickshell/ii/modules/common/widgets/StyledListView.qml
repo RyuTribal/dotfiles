@@ -73,18 +73,32 @@ ListView {
         }
     }
 
-    add: Transition {
-        animations: animateAppearance ? [
+    // A transition is set only while it animates: a remove transition with no animations left removed
+    // delegates drawn over the rows that replaced them (tst_calendar_window's
+    // test_agendaDrawsOnlyItsEntries).
+    add: animateAppearance ? addTransition : null
+    addDisplaced: animateAppearance ? addDisplacedTransition : null
+    displaced: animateMovement ? displacedTransition : null
+    move: animateMovement ? moveTransition : null
+    moveDisplaced: animateMovement ? moveDisplacedTransition : null
+    remove: animateAppearance ? removeTransition : null
+    // This is movement when something is removed, not removing animation!
+    removeDisplaced: animateAppearance ? removeDisplacedTransition : null
+
+    Transition {
+        id: addTransition
+        animations: [
             Appearance?.animation.elementMove.numberAnimation.createObject(this, {
                 properties: popin ? "opacity,scale" : "opacity",
                 from: 0,
                 to: 1,
             }),
-        ] : []
+        ]
     }
 
-    addDisplaced: Transition {
-        animations: animateAppearance ? [
+    Transition {
+        id: addDisplacedTransition
+        animations: [
             Appearance?.animation.elementMove.numberAnimation.createObject(this, {
                 property: "y",
             }),
@@ -92,46 +106,51 @@ ListView {
                 properties: popin ? "opacity,scale" : "opacity",
                 to: 1,
             }),
-        ] : []
-    }
-    
-    displaced: Transition {
-        animations: root.animateMovement ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "y",
-            }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                properties: "opacity,scale",
-                to: 1,
-            }),
-        ] : []
-    } 
-
-    move: Transition {
-        animations: root.animateMovement ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "y",
-            }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                properties: "opacity,scale",
-                to: 1,
-            }),
-        ] : []
-    }
-    moveDisplaced: Transition {
-        animations: root.animateMovement ? [
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                property: "y",
-            }),
-            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
-                properties: "opacity,scale",
-                to: 1,
-            }),
-        ] : []
+        ]
     }
 
-    remove: Transition {
-        animations: animateAppearance ? [
+    Transition {
+        id: displacedTransition
+        animations: [
+            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
+                property: "y",
+            }),
+            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
+                properties: "opacity,scale",
+                to: 1,
+            }),
+        ]
+    }
+
+    Transition {
+        id: moveTransition
+        animations: [
+            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
+                property: "y",
+            }),
+            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
+                properties: "opacity,scale",
+                to: 1,
+            }),
+        ]
+    }
+
+    Transition {
+        id: moveDisplacedTransition
+        animations: [
+            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
+                property: "y",
+            }),
+            Appearance?.animation.elementMove.numberAnimation.createObject(this, {
+                properties: "opacity,scale",
+                to: 1,
+            }),
+        ]
+    }
+
+    Transition {
+        id: removeTransition
+        animations: [
             Appearance?.animation.elementMove.numberAnimation.createObject(this, {
                 property: "x",
                 to: root.width + root.removeOvershoot,
@@ -140,12 +159,12 @@ ListView {
                 property: "opacity",
                 to: 0,
             })
-        ] : []
+        ]
     }
 
-    // This is movement when something is removed, not removing animation!
-    removeDisplaced: Transition { 
-        animations: animateAppearance ? [
+    Transition {
+        id: removeDisplacedTransition
+        animations: [
             Appearance?.animation.elementMove.numberAnimation.createObject(this, {
                 property: "y",
             }),
@@ -153,6 +172,6 @@ ListView {
                 properties: "opacity,scale",
                 to: 1,
             }),
-        ] : []
+        ]
     }
 }

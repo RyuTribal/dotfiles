@@ -12,6 +12,7 @@ import Quickshell.Io
 import "." // ensure Singleton NerdGlyphs is visible if it lives alongside this file
 import "../../services/theme.js" as ThemeLogic
 import "../../services/clipboard.js" as ClipboardText
+import "../../services/calendar.js" as CalendarText
 
 Item { // Wrapper
     id: root
@@ -26,6 +27,7 @@ Item { // Wrapper
     property string mathResult: ""
 
     readonly property bool clipboardMode: isClipboardSearch(searchingText)
+    readonly property bool calendarMode: searchingText.startsWith(Config.options.search.prefix.calendar)
     property bool drivesClipboard: true
 
     function isClipboardSearch(text) {
@@ -47,6 +49,14 @@ Item { // Wrapper
         property: "query"
         value: ClipboardText.clampQuery(root.searchingText.slice(Config.options.search.prefix.clipboard.length))
         when: root.drivesClipboard && root.clipboardMode
+        restoreMode: Binding.RestoreNone
+    }
+
+    Binding {
+        target: Calendar
+        property: "matchQuery"
+        value: root.calendarMode && GlobalStates.overviewOpen ? CalendarText.clampQuery(root.searchingText.slice(Config.options.search.prefix.calendar.length)) : ""
+        when: root.drivesClipboard
         restoreMode: Binding.RestoreNone
     }
 
@@ -199,7 +209,7 @@ Item { // Wrapper
         {
             action: "todo",
             execute: args => {
-                Todo.addTask(args);
+                Calendar.quickAdd(args);
             }
         },
         {
@@ -403,6 +413,23 @@ Item { // Wrapper
             }
 
             StyledText {
+                id: calendarNotice
+                visible: !root.clipboardMode && calendarNotice.text !== ""
+                Layout.fillWidth: true
+                Layout.leftMargin: 15
+                Layout.rightMargin: 15
+                Layout.bottomMargin: 10
+                wrapMode: Text.Wrap
+                color: Appearance.colors.colSubtext
+                text: {
+                    const refused = ClipboardText.notice("", Calendar.lastRefusal, Backend.now);
+                    if (refused !== "")
+                        return Translation.tr("Calendar could not do that: %1").arg(refused);
+                    return root.calendarMode ? Calendar.statusLine : "";
+                }
+            }
+
+            StyledText {
                 id: clipboardNotice
                 visible: root.clipboardMode && clipboardNotice.text !== ""
                 Layout.fillWidth: true
@@ -473,7 +500,17 @@ Item { // Wrapper
                         if (root.searchingText == "")
                             return [];
 
-                        if (root.isClipboardSearch(root.searchingText)) {
+                        if (root.calendarMode) {
+                            return Calendar.matchRows.map(item => {
+                                const day = item.start_at === null ? "" : CalendarText.dayOf(item.start_at);
+                                const hour = item.start_at === null || item.all_day ? -1 : new Date(item.start_at).getHours();
+                                const row = CalendarText.rowOf(item, Translation.tr);
+                                row.clickActionName = Translation.tr("Show in calendar");
+                                row.materialSymbol = "event";
+                                row.execute = () => Calendar.openAt(day, hour);
+                                return row;
+                            });
+                        } else if (root.isClipboardSearch(root.searchingText)) {
                             return Clipboard.results.map(item => {
                                 const row = ClipboardText.rowOf(item);
                                 row.execute = () => Clipboard.copy(item.id);
@@ -508,10 +545,6 @@ Item { // Wrapper
                             const glyphPrefix = Config?.options?.search?.prefix?.glyphs ?? ".";
                             if (root.searchingText.startsWith(glyphPrefix)) {
                                 const searchString = root.searchingText.slice(glyphPrefix.length);
-
-                                if (root.glyphLastQuery !== searchString && !NerdGlyphs.loading) {
-                                    root.rebuildGlyphResults(searchString);
-                                }
 
                                 if (NerdGlyphs.loading && root.glyphPaged.length === 0) {
                                     return [

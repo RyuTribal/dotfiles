@@ -9,12 +9,6 @@ import QtQuick.Layouts
 // System stats panel: CPU/RAM usage bars, CPU temperature, and per-mount
 // disk usage bars, all sourced from the ResourceUsage service. Lives inside
 // StatsTab's right half, mirroring ClaudePanel's layout on the left.
-//
-// The whole column is wrapped in a StyledFlickable (the scrollable
-// container `modules/topMenu/todo/TaskList.qml` already uses) rather than
-// just the disk-mount Repeater: a machine with more mounts than fit, or
-// just a narrower panel, would otherwise silently clip content inside
-// StatsTab's fixed-size, clipped Rectangle.
 Item {
     id: root
 
@@ -126,9 +120,6 @@ Item {
                 }
             }
 
-            // Bottom padding so the last row isn't flush against the
-            // flickable's edge (matches TaskList.qml's listBottomPadding
-            // idiom).
             Item {
                 Layout.fillWidth: true
                 implicitHeight: 10

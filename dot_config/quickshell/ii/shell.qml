@@ -10,6 +10,7 @@
 import qs.modules.common
 import qs.modules.background
 import qs.modules.bar
+import qs.modules.calendar
 import qs.modules.cheatsheet
 import qs.modules.dock
 import qs.modules.lock
@@ -74,6 +75,7 @@ ShellRoot {
     LazyLoader { active: enableSidebarRight; component: SidebarRight {} }
     LazyLoader { active: enableSweepPanel; component: SweepPanel {} }
     LazyLoader { active: enableTopMenu; component: TopMenu {} }
+    LazyLoader { active: enableTopMenu; component: CalendarWindow {} }
     LazyLoader { active: enableVerticalBar && Config.ready && Config.options.bar.vertical; component: VerticalBar {} }
     LazyLoader { active: enableWallpaperSelector; component: WallpaperSelector {} }
 }

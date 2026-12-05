@@ -164,21 +164,11 @@ Item { // Bar content region
             implicitHeight: rightCenterGroupContent.implicitHeight
             Layout.preferredWidth: (root.useShortenedForm == 0) ? Appearance.sizes.barCenterSideModuleWidthClock : root.centerSideModuleWidth
 
-            // Clicking the clock jumps straight to the top menu's Calendar
-            // tab (batch 2), closing the menu again on a second click rather
-            // than re-jumping tabs while it's already open. The right
-            // sidebar keeps its own dedicated affordances elsewhere in this
-            // bar (barRightSideMouseArea's left-click over the whole right
-            // section, plus the explicit rightSidebarButton toggle button),
-            // so this area doesn't need to double as a sidebarRight trigger
-            // as well.
             onPressed: {
-                if (GlobalStates.topMenuOpen) {
+                const opening = !GlobalStates.calendarOpen;
+                if (opening)
                     GlobalStates.topMenuOpen = false;
-                } else {
-                    GlobalStates.topMenuTab = "calendar";
-                    GlobalStates.topMenuOpen = true;
-                }
+                GlobalStates.calendarOpen = opening;
             }
 
             BarGroup {

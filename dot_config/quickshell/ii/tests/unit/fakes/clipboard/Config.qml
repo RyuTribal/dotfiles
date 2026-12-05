@@ -3,7 +3,7 @@ pragma Singleton
 import QtQuick
 
 // The options SearchWidget and ServicesConfig read, with the prefixes the clipboard suites type:
-// `;` clipboard, `:` emoji, `|` glyphs, `/` action and `=` math.
+// `;` clipboard, `:` emoji, `|` glyphs, `/` action, `@` calendar and `=` math.
 QtObject {
     property var options: ({
             apps: {
@@ -19,6 +19,7 @@ QtObject {
                 prefix: {
                     showDefaultActionsWithoutPrefix: true,
                     action: "/",
+                    calendar: "@",
                     clipboard: ";",
                     emojis: ":",
                     glyphs: "|",

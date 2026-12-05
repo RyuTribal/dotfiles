@@ -17,13 +17,12 @@ Item {
     property var tabButtonList: [
         {"icon": "music_note", "name": Translation.tr("Media")},
         {"icon": "calendar_month", "name": Translation.tr("Calendar")},
-        {"icon": "done_outline", "name": Translation.tr("Todo")},
         {"icon": "schedule", "name": Translation.tr("Timer")},
         {"icon": "monitoring", "name": Translation.tr("Stats")}
     ]
     // Name->index map for the tab-jump API (GlobalStates.topMenuTab), kept in
     // the same order as tabButtonList above.
-    readonly property var tabNameList: ["media", "calendar", "todo", "timer", "stats"]
+    readonly property var tabNameList: ["media", "calendar", "timer", "stats"]
     property int selectedTab: 0
 
     // Tab-jump API: `qs ipc call topMenu openTab <name>` (see TopMenu.qml)
@@ -104,7 +103,7 @@ Item {
                 }
             }
 
-            contentChildren: [mediaTab.createObject(), calendarTab.createObject(), todoTab.createObject(), timerTab.createObject(), statsTab.createObject()]
+            contentChildren: [mediaTab.createObject(), calendarTab.createObject(), timerTab.createObject(), statsTab.createObject()]
         }
 
         Component {
@@ -114,10 +113,6 @@ Item {
         Component {
             id: calendarTab
             CalendarTab {}
-        }
-        Component {
-            id: todoTab
-            TodoTab {}
         }
         Component {
             id: timerTab

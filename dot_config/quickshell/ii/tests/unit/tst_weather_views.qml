@@ -1,7 +1,9 @@
 import QtQuick
+import QtQuick.Layouts
 import QtTest
 import qs
 import qs.modules.bar.weather
+import qs.modules.common
 import qs.modules.settings
 import qs.modules.topMenu
 import qs.services
@@ -46,6 +48,15 @@ TestCase {
         CalendarTab {
             width: 700
             height: 400
+        }
+    }
+
+    // The top menu's tab as TopMenu.qml draws it: 860 px wide, less the case harness's 12 px margins.
+    Component {
+        id: menuTabComponent
+        CalendarTab {
+            width: 836
+            height: 456
         }
     }
 
@@ -474,6 +485,47 @@ TestCase {
         weatherFrame("ok", exampleData("config"));
         verify(footer.text.includes("Open-Meteo"));
         verify(!footer.text.includes("OpenStreetMap"));
+    }
+
+    function test_weatherPaneUnchanged() {
+        const tab = createTemporaryObject(calendarComponent, tc);
+        compare(tab.children.length, 2);
+        const calendarPane = tab.children[0];
+        const weatherPane = tab.children[1];
+        compare(calendarPane.children.map(typeName), ["CalendarList"]);
+        compare(calendarPane.Layout.horizontalStretchFactor, 3);
+        compare(weatherPane.Layout.horizontalStretchFactor, 2);
+        compare(weatherPane.color, Appearance.colors.colLayer1);
+        compare(weatherPane.radius, Appearance.rounding.normal);
+        compare(weatherPane.clip, true);
+        compare(weatherPane.children.map(typeName), ["WeatherContent"]);
+        const content = weatherPane.children[0];
+        compare(content.textColor, Appearance.colors.colOnLayer1);
+        compare(content.relocatable, true);
+        verify(Math.abs(content.x + content.width / 2 - weatherPane.width / 2) < 1, "centred across");
+        verify(Math.abs(content.y + content.height / 2 - weatherPane.height / 2) < 1, "centred down");
+        verify(texts(content).includes("Stockholm"));
+    }
+
+    // The weather pane's every line lies inside it, the engine's long failure line included (Task 7's
+    // step 3 crops: "Feels like" and the status line cut at the pane's left edge).
+    function test_weatherPaneHoldsItsContentWithALongStatusLine() {
+        weatherFrame("stale", exampleData("geoclue"), {
+            code: "internal",
+            message: "Weather engine failed: 5 failures in 60 s; last: internal: No such file or directory (os error 2)"
+        });
+        const tab = createTemporaryObject(menuTabComponent, tc);
+        const weatherPane = tab.children[1];
+        waitForItemPolished(tab);
+        const statusLine = named(weatherPane, "statusLine");
+        compare(statusLine.visible, true);
+        for (const find of [() => named(weatherPane, "statusLine"), () => named(weatherPane, "attribution"), () => textItem(weatherPane, "Stockholm"), () => named(weatherPane, "temp")]) {
+            const item = find();
+            const left = item.mapToItem(weatherPane, 0, 0).x;
+            const right = item.mapToItem(weatherPane, item.width, 0).x;
+            verify(left >= 0 && right <= weatherPane.width + 0.5, (item.text ?? "") + " spans " + left + " to " + right + " in a pane " + weatherPane.width + " wide");
+            verify(item.contentWidth <= item.width + 0.5, (item.text ?? "") + " is " + item.contentWidth + " wide in " + item.width);
+        }
     }
 
     function test_calendarPaneSharesTheContent() {

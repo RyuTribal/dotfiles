@@ -1,6 +1,7 @@
 pragma Singleton
 pragma ComponentBehavior: Bound
 
+import "backend.js" as BackendHelpers
 import "clipboard.js" as ClipboardText
 import qs
 import QtQuick
@@ -59,7 +60,7 @@ Singleton {
         const args = {
             text: text
         };
-        if (!ClipboardText.fitsOneFrame("clipboard.set_text", args)) {
+        if (!BackendHelpers.fitsOneFrame("clipboard.set_text", args)) {
             _refused("frame_too_large", "", done);
             return;
         }

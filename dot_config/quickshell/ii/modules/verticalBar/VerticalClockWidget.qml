@@ -1,3 +1,4 @@
+import qs
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
@@ -34,7 +35,13 @@ Item {
         id: mouseArea
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.NoButton
+        acceptedButtons: Qt.LeftButton
+        onClicked: {
+            const opening = !GlobalStates.calendarOpen;
+            if (opening)
+                GlobalStates.topMenuOpen = false;
+            GlobalStates.calendarOpen = opening;
+        }
 
         Bar.ClockWidgetTooltip {
             hoverTarget: mouseArea

@@ -2,11 +2,6 @@
 
 .import "backend.js" as BackendHelpers
 
-// Core's MAX_CLIENT_FRAME (wire.rs): the longest call line in UTF-8 bytes, its newline not counted.
-const MAX_CLIENT_FRAME = 64 * 1024;
-// Core's MAX_REQ_ID (wire.rs), the highest id a call may carry, so a text that fits here fits under
-// every real id.
-const MAX_REQUEST_ID = Number.MAX_SAFE_INTEGER;
 const REFUSAL_SHOWN_MS = 60 * 1000;
 const QUERY_MAX_CHARS = 200;
 
@@ -74,31 +69,4 @@ function notice(statusLine, lastRefusal, now) {
     if (lastRefusal !== null && now - lastRefusal.at < REFUSAL_SHOWN_MS)
         return lastRefusal.text;
     return statusLine;
-}
-
-// Core answers a line over MAX_CLIENT_FRAME with a fatal frame_too_large that ends the whole
-// connection (conn.rs, read_failure), not with a refusal of that one call: every topic of the shell
-// would drop until the reconnect. So a call that would not fit is refused here and never sent.
-function fitsOneFrame(method, args) {
-    const line = JSON.stringify({ t: "call", id: MAX_REQUEST_ID, method: method, args: args });
-    return utf8Length(line) <= MAX_CLIENT_FRAME;
-}
-
-function utf8Length(text) {
-    let bytes = 0;
-    for (let i = 0; i < text.length; i++) {
-        const unit = text.charCodeAt(i);
-        const next = text.charCodeAt(i + 1);
-        if (unit < 0x80) {
-            bytes += 1;
-        } else if (unit < 0x800) {
-            bytes += 2;
-        } else if (unit >= 0xd800 && unit < 0xdc00 && next >= 0xdc00 && next < 0xe000) {
-            bytes += 4;
-            i++;
-        } else {
-            bytes += 3;
-        }
-    }
-    return bytes;
 }

@@ -234,6 +234,7 @@ Singleton {
                 property JsonObject prefix: JsonObject {
                     property bool showDefaultActionsWithoutPrefix: true
                     property string action: "/"
+                    property string calendar: "@"
                     property string clipboard: ";"
                     property string emojis: ":"
                     property string glyphs: "|"

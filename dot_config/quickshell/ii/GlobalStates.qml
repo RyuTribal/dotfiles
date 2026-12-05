@@ -20,10 +20,11 @@ Singleton {
     property bool superReleaseMightTrigger: true
     property bool topMenuOpen: false
     // One-shot tab-jump target for the top menu: set to a tab name ("media",
-    // "calendar", "todo", "timer", "stats") to have TopMenuContent.qml switch
-    // to it, then reset to "" immediately after being consumed. See
-    // TopMenu.qml's IpcHandler.openTab and TopMenuContent.qml's Connections.
+    // "calendar", "timer", "stats") to have TopMenuContent.qml switch to it,
+    // then reset to "" immediately after being consumed. See TopMenu.qml's
+    // IpcHandler.openTab and TopMenuContent.qml's Connections.
     property string topMenuTab: ""
+    property bool calendarOpen: false
     property bool workspaceShowNumbers: false
 
     GlobalShortcut {

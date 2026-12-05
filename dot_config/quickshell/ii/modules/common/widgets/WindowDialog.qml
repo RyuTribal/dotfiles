@@ -27,6 +27,11 @@ Rectangle {
     }
     visible: dialogBackground.implicitHeight > 0
 
+    onBackgroundHeightChanged: {
+        if (show)
+            dialogBackground.implicitHeight = backgroundHeight;
+    }
+
     onShowChanged: {
         dialogBackgroundHeightAnimation.easing.bezierCurve = (show ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel)
         dialogBackground.implicitHeight = show ? backgroundHeight : 0

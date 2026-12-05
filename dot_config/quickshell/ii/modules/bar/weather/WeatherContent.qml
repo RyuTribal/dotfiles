@@ -20,9 +20,11 @@ ColumnLayout {
     property bool relocatable: false
 
     // Header
+    // Its lines wrap at the width it is given (the calendar pane's); unbounded, as in the bar's popup,
+    // each keeps its one line.
     ColumnLayout {
         id: header
-        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: true
         spacing: 2
 
         RowLayout {
@@ -63,13 +65,19 @@ ColumnLayout {
         }
         StyledText {
             id: temp
+            objectName: "temp"
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: root.textColor
             text: Weather.data.temp + " • " + Translation.tr("Feels like %1").arg(Weather.data.tempFeelsLike)
         }
         StyledText {
             objectName: "statusLine"
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
             visible: text !== ""
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: Appearance.colors.colSubtext
@@ -77,7 +85,9 @@ ColumnLayout {
         }
         StyledText {
             objectName: "relocateError"
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
             visible: text !== ""
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: Appearance.colors.colError
@@ -88,6 +98,7 @@ ColumnLayout {
     // Metrics grid
     GridLayout {
         id: gridLayout
+        Layout.alignment: Qt.AlignHCenter
         columns: 2
         rowSpacing: 5
         columnSpacing: 5
@@ -138,7 +149,9 @@ ColumnLayout {
     // Open-Meteo's licence (CC BY 4.0) and Nominatim's policy ask for this credit.
     StyledText {
         objectName: "attribution"
-        Layout.alignment: Qt.AlignHCenter
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
         font.pixelSize: Appearance.font.pixelSize.smallest
         color: Appearance.colors.colSubtext
         text: Weather.placeFromOpenStreetMap ? Translation.tr("Weather data by Open-Meteo.com · © OpenStreetMap contributors") : Translation.tr("Weather data by Open-Meteo.com")

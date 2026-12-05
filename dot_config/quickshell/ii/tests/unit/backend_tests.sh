@@ -41,6 +41,7 @@
 # tst_clipboard_service.qml loads Clipboard.qml as ClipboardService the same way, beside clipboard.js and
 # backend.js. tst_clipboard_views.qml and tst_search_matcher.qml run over their own import root,
 # clipboard_root below; the views read the real Clipboard singleton.
+# The calendar suites run over calendar_root, described where it is built.
 # tst_config.qml tests the real modules/common/Config.qml, so it gets its own module, ConfigUnderTest:
 # Config.qml sits there beside fakes/Directories.qml, over the stand-in FileView of fakes/Quickshell/Io.
 
@@ -645,7 +646,7 @@ EOF
 # frames through the stand-in Backend. The views are the real weather views, CalendarHeaderButton
 # over the real RippleButton and StyledToolTip, BarGroup, CalendarTab, and BarConfig with the real
 # FollowedWrites and AxonConfig. Appearance and Config are fakes/weather's, and so are the settings
-# page's frame, StyledText and the calendar beside the weather pane; MaterialSymbol, ConfigSwitch,
+# page's frame, StyledText and the CalendarList beside the weather pane; MaterialSymbol, ConfigSwitch,
 # ConfigSelectionArray and StyledPopup are the stand-ins of the other suites.
 weather_root="$imports/weather"
 mkdir -p "$weather_root/Quickshell" "$weather_root/qs/modules/common/functions" "$weather_root/qs/modules/common/widgets" \
@@ -705,12 +706,12 @@ WeatherPopup 1.0 WeatherPopup.qml
 EOF
 cp "$here/../../modules/topMenu/CalendarTab.qml" "$weather_root/qs/modules/topMenu/"
 printf 'module qs.modules.topMenu\nCalendarTab 1.0 CalendarTab.qml\n' > "$weather_root/qs/modules/topMenu/qmldir"
-cp "$here/../../modules/topMenu/calendar/CalendarHeaderButton.qml" "$here/fakes/weather/CalendarWidget.qml" \
+cp "$here/../../modules/topMenu/calendar/CalendarHeaderButton.qml" "$here/fakes/weather/CalendarList.qml" \
     "$weather_root/qs/modules/topMenu/calendar/"
 cat > "$weather_root/qs/modules/topMenu/calendar/qmldir" <<'EOF'
 module qs.modules.topMenu.calendar
 CalendarHeaderButton 1.0 CalendarHeaderButton.qml
-CalendarWidget 1.0 CalendarWidget.qml
+CalendarList 1.0 CalendarList.qml
 EOF
 cp "$here/../../modules/settings/BarConfig.qml" "$here/../../modules/settings/FollowedWrites.qml" \
     "$weather_root/qs/modules/settings/"
@@ -734,8 +735,9 @@ EOF
 # AppSearch, Emojis, AxonConfig, BackendTopic and BackendList. tst_search_matcher.qml loads the real
 # ServicesConfig.qml and FollowedWrites.qml, and checks that AppSearch and Emojis follow the matcher in
 # `config` frames. Those names clash with the modules above, so both run over this import root.
-# Quickshell, DesktopEntries, Config, Appearance, Theme, NerdGlyphs, Todo, Notifications, FileView,
+# Quickshell, DesktopEntries, Config, Appearance, Theme, NerdGlyphs, Notifications, FileView,
 # StdioCollector, RippleButton, Favicon, StyledFlickable and MaterialTextArea are fakes/clipboard's;
+# Calendar is the real services/Calendar.qml beside calendar.js, for the search's `@` rows and `/todo`;
 # MaterialSymbol, StyledText, StyledToolTip, the settings page frame and ConfigSwitch are the stand-ins
 # of the other suites, and GlobalStates is fakes/qs's. Quickshell's execDetached and clipboardText only
 # record. Process is
@@ -841,7 +843,8 @@ EOF
 cp "$services/Clipboard.qml" "$services/clipboard.js" "$services/AxonConfig.qml" "$services/AppSearch.qml" \
     "$services/Emojis.qml" "$services/BackendTopic.qml" "$services/BackendList.qml" "$services/backend.js" \
     "$services/theme.js" "$here/fakes/Backend.qml" "$here/fakes/clipboard/Theme.qml" "$here/fakes/clipboard/NerdGlyphs.qml" \
-    "$here/fakes/clipboard/Todo.qml" "$here/fakes/clipboard/Notifications.qml" "$clipboard_root/qs/services/"
+    "$here/fakes/clipboard/Notifications.qml" "$services/Calendar.qml" \
+    "$services/calendar.js" "$clipboard_root/qs/services/"
 cat > "$clipboard_root/qs/services/qmldir" <<'EOF'
 module qs.services
 singleton Backend 1.0 Backend.qml
@@ -851,11 +854,113 @@ singleton AppSearch 1.0 AppSearch.qml
 singleton Emojis 1.0 Emojis.qml
 singleton Theme 1.0 Theme.qml
 singleton NerdGlyphs 1.0 NerdGlyphs.qml
-singleton Todo 1.0 Todo.qml
+singleton Calendar 1.0 Calendar.qml
 singleton Notifications 1.0 Notifications.qml
 BackendTopic 1.0 BackendTopic.qml
 BackendList 1.0 BackendList.qml
 EOF
+
+# The calendar suites (tst_calendar_service and the six view suites) run over calendar_root: the real
+# services/Calendar.qml singleton and its copy without `pragma Singleton` as CalendarService, beside
+# calendar.js, backend.js, BackendTopic, BackendList, RowModel and the stand-in Backend; every file of
+# modules/calendar/ and modules/topMenu/calendar/CalendarList.qml, copied by glob so a new view joins
+# without an edit here, each qmldir written from the files present; the real RippleButton, StyledText
+# and MaterialSymbol over fakes/calendar/Appearance.qml, whose animations take 0 ms; GlobalStates and
+# Translation from fakes/qs and fakes/, and Quickshell's Singleton and ScriptModel from fakes/Quickshell
+# and fakes/scriptmodel. A suite's own stand-ins go in fakes/calendar/ and are copied here by name.
+# The window and its dialogs are built from the real widgets they name (dialogs, fields, tooltip, radio,
+# segmented button, list, progress) over fakes/notifications' Config, which StyledListView reads. The
+# window's Quickshell types are stand-ins inside the test's own window: Scope and LazyLoader of
+# fakes/Quickshell, PanelWindow, HyprlandFocusGrab and Clipboard of fakes/calendar, IpcHandler of
+# fakes/Quickshell/Io. WlrLayershell is an attached type of Quickshell's plugin, so CalendarWindow.qml
+# is copied without its one WlrLayershell line, as NotificationPopup.qml is for its suite.
+calendar_root="$imports/calendar"
+mkdir -p "$calendar_root/Quickshell/Io" "$calendar_root/Quickshell/Hyprland" "$calendar_root/Quickshell/Wayland" \
+    "$calendar_root/Quickshell/Widgets" "$calendar_root/qs/modules/common/functions" \
+    "$calendar_root/qs/modules/common/widgets" "$calendar_root/qs/modules/calendar" \
+    "$calendar_root/qs/modules/topMenu/calendar" "$calendar_root/qs/services"
+cp "$here/fakes/Quickshell/Singleton.qml" "$here/fakes/scriptmodel/ScriptModel.qml" "$here/fakes/Quickshell/Quickshell.qml" \
+    "$here/fakes/Quickshell/Scope.qml" "$here/fakes/Quickshell/LazyLoader.qml" "$here/fakes/calendar/PanelWindow.qml" \
+    "$here/fakes/notifications/Region.qml" "$calendar_root/Quickshell/"
+cat > "$calendar_root/Quickshell/qmldir" <<'EOF'
+module Quickshell
+singleton Quickshell 1.0 Quickshell.qml
+Singleton 1.0 Singleton.qml
+ScriptModel 1.0 ScriptModel.qml
+Scope 1.0 Scope.qml
+LazyLoader 1.0 LazyLoader.qml
+PanelWindow 1.0 PanelWindow.qml
+Region 1.0 Region.qml
+EOF
+cp "$here/fakes/Quickshell/Io/IpcHandler.qml" "$calendar_root/Quickshell/Io/"
+printf 'module Quickshell.Io\nIpcHandler 1.0 IpcHandler.qml\n' > "$calendar_root/Quickshell/Io/qmldir"
+cp "$here/fakes/calendar/HyprlandFocusGrab.qml" "$calendar_root/Quickshell/Hyprland/"
+printf 'module Quickshell.Hyprland\nHyprlandFocusGrab 1.0 HyprlandFocusGrab.qml\n' > "$calendar_root/Quickshell/Hyprland/qmldir"
+cp "$here/fakes/notifications/WlrLayer.qml" "$calendar_root/Quickshell/Wayland/"
+printf 'module Quickshell.Wayland\nWlrLayer 1.0 WlrLayer.qml\n' > "$calendar_root/Quickshell/Wayland/qmldir"
+cp "$here/fakes/Quickshell/Widgets/IconImage.qml" "$here/fakes/Quickshell/Widgets/qmldir" "$calendar_root/Quickshell/Widgets/"
+cp "$here/fakes/qs/GlobalStates.qml" "$here/fakes/Translation.qml" "$calendar_root/qs/"
+printf 'module qs\nsingleton GlobalStates 1.0 GlobalStates.qml\nsingleton Translation 1.0 Translation.qml\n' \
+    > "$calendar_root/qs/qmldir"
+cp "$here/fakes/calendar/Appearance.qml" "$here/fakes/notifications/Config.qml" "$calendar_root/qs/modules/common/"
+printf 'module qs.modules.common\nsingleton Appearance 1.0 Appearance.qml\nsingleton Config 1.0 Config.qml\n' \
+    > "$calendar_root/qs/modules/common/qmldir"
+cp "$functions/ColorUtils.qml" "$calendar_root/qs/modules/common/functions/"
+printf 'module qs.modules.common.functions\nsingleton ColorUtils 1.0 ColorUtils.qml\n' \
+    > "$calendar_root/qs/modules/common/functions/qmldir"
+for widget in RippleButton RippleButtonWithIcon StyledText MaterialSymbol MaterialTextField StyledToolTip \
+    StyledListView StyledScrollBar WindowDialog WindowDialogTitle WindowDialogButtonRow StyledRadioButton \
+    PointingHandInteraction GroupButton SelectionGroupButton StyledIndeterminateProgressBar; do
+    cp "$widgets/$widget.qml" "$calendar_root/qs/modules/common/widgets/"
+done
+write_qmldir() {
+    local dir=$1 module=$2 file name
+    printf 'module %s\n' "$module" > "$dir/qmldir"
+    for file in "$dir"/*.qml; do
+        [ -e "$file" ] || continue
+        name="$(basename "$file" .qml)"
+        if grep -q '^pragma Singleton$' "$file"; then
+            printf 'singleton %s 1.0 %s.qml\n' "$name" "$name" >> "$dir/qmldir"
+        else
+            printf '%s 1.0 %s.qml\n' "$name" "$name" >> "$dir/qmldir"
+        fi
+    done
+}
+write_qmldir "$calendar_root/qs/modules/common/widgets" qs.modules.common.widgets
+calendar_views="$here/../../modules/calendar"
+for file in "$calendar_views"/*.qml "$calendar_views"/*.js; do
+    [ -e "$file" ] && cp "$file" "$calendar_root/qs/modules/calendar/"
+done
+if [ -e "$calendar_views/CalendarWindow.qml" ]; then
+    grep -vE '^[[:space:]]*WlrLayershell\.' "$calendar_views/CalendarWindow.qml" \
+        > "$calendar_root/qs/modules/calendar/CalendarWindow.qml"
+    layershell_lines=$(($(wc -l < "$calendar_views/CalendarWindow.qml") - $(wc -l < "$calendar_root/qs/modules/calendar/CalendarWindow.qml")))
+    if [ "$layershell_lines" -ne 1 ]; then
+        echo "CalendarWindow.qml: expected 1 WlrLayershell line to leave out, found $layershell_lines" >&2
+        exit 1
+    fi
+fi
+write_qmldir "$calendar_root/qs/modules/calendar" qs.modules.calendar
+if [ -e "$here/../../modules/topMenu/calendar/CalendarList.qml" ]; then
+    cp "$here/../../modules/topMenu/calendar/CalendarList.qml" "$calendar_root/qs/modules/topMenu/calendar/"
+fi
+write_qmldir "$calendar_root/qs/modules/topMenu/calendar" qs.modules.topMenu.calendar
+cp "$services/Calendar.qml" "$services/calendar.js" "$services/backend.js" "$services/BackendTopic.qml" \
+    "$services/BackendList.qml" "$services/RowModel.qml" "$services/AxonConfig.qml" "$here/fakes/Backend.qml" \
+    "$here/fakes/calendar/Clipboard.qml" "$calendar_root/qs/services/"
+grep -v '^pragma Singleton$' "$services/Calendar.qml" > "$calendar_root/qs/services/CalendarService.qml"
+write_qmldir "$calendar_root/qs/services" qs.services
+# The tab and the clock tooltip (tst_calendar_tab, tst_clock_tooltip): the real MaterialTextField,
+# SelectionGroupButton over GroupButton and StyledIndeterminateProgressBar; the real
+# ClockWidgetTooltip.qml as qs.modules.bar over fakes/bar's StyledPopup, and DateTime from fakes/calendar.
+mkdir -p "$calendar_root/qs/modules/bar"
+cp "$widgets/MaterialTextField.qml" "$widgets/SelectionGroupButton.qml" "$widgets/GroupButton.qml" \
+    "$widgets/StyledIndeterminateProgressBar.qml" "$calendar_root/qs/modules/common/widgets/"
+write_qmldir "$calendar_root/qs/modules/common/widgets" qs.modules.common.widgets
+cp "$here/../../modules/bar/ClockWidgetTooltip.qml" "$here/fakes/bar/StyledPopup.qml" "$calendar_root/qs/modules/bar/"
+write_qmldir "$calendar_root/qs/modules/bar" qs.modules.bar
+cp "$here/fakes/calendar/DateTime.qml" "$calendar_root/qs/services/"
+write_qmldir "$calendar_root/qs/services" qs.services
 
 # ClaudeUsage.qml starts no process and reads no file; only grep's status 1 (no match) passes.
 status=0
@@ -941,6 +1046,36 @@ else
     fi
 fi
 
+# The todo service and the old calendar widget are gone (cutover 16): D22's G5 pattern over every file
+# under services/ and modules/. The same pattern is G5's in the cutover's g5-patterns.txt. It must find
+# a planted Todo.addTask line and must not match the `/todo` action SearchWidget.qml keeps, so a broken
+# pattern cannot pass. A failure here still runs the suites below, then fails the run.
+g5_pattern='\bTodo\b|todoPath|TodoWidget|TaskList|TodoTab|todoTab|TodoItemActionButton|CalendarWidget|CalendarDayButton|todo\.json|"calendar", "todo"'
+planted="$imports/planted-todo.qml"
+printf '        Todo.addTask(args);\n' > "$planted"
+spared="$imports/spared-todo.qml"
+printf '            action: "todo",\n' > "$spared"
+spared_status=0
+grep -qE "$g5_pattern" "$spared" || spared_status=$?
+todo_guard=0
+if ! grep -qE "$g5_pattern" "$planted" || [ "$spared_status" -ne 1 ]; then
+    echo "backend_tests.sh: the todo guard misses the planted Todo.addTask line or matches the /todo action; its pattern is broken" >&2
+    todo_guard=2
+else
+    grep -rnE "$g5_pattern" "$services" "$here/../../modules" || todo_guard=$?
+    if [ "$todo_guard" -ne 1 ]; then
+        echo "services/ or modules/: a name of the old todo service or calendar widget was found, or a file is unreadable (grep status $todo_guard)" >&2
+    fi
+fi
+
+# The calendar facade never logs: a call's args can hold a feed's private link (subscribe), so neither
+# Calendar.qml nor calendar.js calls console at all; only grep's status 1 (no match) passes.
+calendar_console=0
+grep -nE 'console\.' "$services/Calendar.qml" "$services/calendar.js" || calendar_console=$?
+if [ "$calendar_console" -ne 1 ]; then
+    echo "Calendar.qml or calendar.js: a console call was found, or a file is unreadable (grep status $calendar_console)" >&2
+fi
+
 status=0
 for test in tst_backend.qml tst_backend_connection.qml tst_backend_behaviour.qml \
     tst_system_clients.qml tst_config_error_toast.qml tst_config.qml tst_spin_box.qml \
@@ -974,8 +1109,28 @@ QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunn
     -input "$here/tst_clipboard_views.qml" || status=1
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$clipboard_root" \
     -input "$here/tst_search_matcher.qml" || status=1
+# The calendar suites type a planted link and planted titles: the link must be in no line of their logs,
+# at any level, so each log is kept and the link counted.
+for test in tst_calendar_service.qml tst_calendar_window.qml tst_calendar_tab.qml tst_calendar_dialogs.qml \
+    tst_date_picker.qml tst_clock_tooltip.qml; do
+    calendar_log="$imports/$test.log"
+    suite_status=0
+    TZ=Europe/Stockholm QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner \
+        -import "$calendar_root" -input "$here/$test" > "$calendar_log" 2>&1 || suite_status=$?
+    cat "$calendar_log"
+    if [ "$suite_status" -ne 0 ]; then
+        status=1
+    fi
+    link_lines=$(grep -c -F 'axon-c16-secret-link' "$calendar_log" || true)
+    if [ "$link_lines" -ne 0 ]; then
+        echo "$test: the planted feed link is in $link_lines lines of its log" >&2
+        status=1
+    fi
+done
+QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$clipboard_root" \
+    -input "$here/tst_search_calendar.qml" || status=1
 if [ "$network_guard" -ne 1 ] || [ "$bluetooth_guard" -ne 1 ] || [ "$tray_guard" -ne 1 ] || [ "$weather_guard" -ne 1 ] ||
-    [ "$clipboard_guard" -ne 1 ]; then
+    [ "$clipboard_guard" -ne 1 ] || [ "$todo_guard" -ne 1 ] || [ "$calendar_console" -ne 1 ]; then
     status=1
 fi
 exit "$status"

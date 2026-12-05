@@ -1,0 +1,1525 @@
+import "../../services/calendar.js" as CalendarText
+import "fakes/calendar/frames.js" as Frames
+import QtQuick
+import QtTest
+import qs
+import qs.services
+import qs.modules.calendar
+
+// Runs through backend_tests.sh (calendar_root, TZ=Europe/Stockholm); the clock is Thu 03/12/2026 14:20.
+TestCase {
+    id: tc
+    name: "CalendarWindow"
+    when: windowShown
+    visible: true
+    width: 1600
+    height: 900
+
+    readonly property string today: "2026-12-03"
+    property int instance: 0
+
+    Component {
+        id: windowComponent
+        CalendarWindow {}
+    }
+
+    function at(day, hour, minute) {
+        const parts = day.split("-").map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2], hour, minute ?? 0).getTime();
+    }
+
+    function event(id, title, day, from, to, fields) {
+        return Frames.row(Object.assign({
+            id: id,
+            title: title,
+            start_at: at(day, Math.floor(from), Math.round((from % 1) * 60)),
+            end_at: at(day, Math.floor(to), Math.round((to % 1) * 60))
+        }, fields ?? {}));
+    }
+
+    function allDay(id, title, day, fields) {
+        const parts = day.split("-").map(Number);
+        return Frames.row(Object.assign({
+            id: id,
+            title: title,
+            all_day: true,
+            start_at: at(day, 0),
+            end_at: new Date(parts[0], parts[1] - 1, parts[2] + 1).getTime()
+        }, fields ?? {}));
+    }
+
+    function init() {
+        Backend.calls = [];
+        Backend.attachments = [];
+        Backend.up = true;
+        tc.instance += 1;
+        Backend.instance = "window-" + tc.instance;
+        Backend.now = at(tc.today, 14, 20);
+        GlobalStates.topMenuOpen = false;
+        GlobalStates.calendarOpen = false;
+        GlobalStates.topMenuTab = "";
+        Calendar.undoOffer = null;
+        Calendar.lastRefusal = null;
+    }
+
+    function cleanup() {
+        GlobalStates.calendarOpen = false;
+    }
+
+    function feedTopic(overrides, status, error) {
+        Calendar.topic._apply(Frames.frame(status ?? "ok", Frames.data(overrides), error));
+    }
+
+    function callsOf(method) {
+        return Backend.calls.filter(call => call.method === method);
+    }
+
+    function lastCallOf(method) {
+        const calls = callsOf(method);
+        return calls[calls.length - 1] ?? null;
+    }
+
+    function answerLists(rows, undated) {
+        wait(0);
+        for (const call of callsOf("calendar.list")) {
+            if (call.answered)
+                continue;
+            call.answered = true;
+            let items = [];
+            if (call.args.collection === "occurrences")
+                items = (rows ?? []).filter(row => row.start_at < call.args.to && row.end_at > call.args.from);
+            else if (call.args.collection === "undated")
+                items = (undated ?? []).filter(row => (row.done_at !== null) === call.args.done);
+            call.done({
+                ok: true,
+                result: {
+                    rev: 1,
+                    total: items.length,
+                    offset: call.args.offset,
+                    next: null,
+                    items: items
+                }
+            });
+        }
+        settle();
+    }
+
+    // A view switched in, or a window just shown, takes its size at Qt's next polish, not at once.
+    function settle() {
+        wait(50);
+    }
+
+    function answer(call, result) {
+        call.done({
+            ok: true,
+            result: result ?? null
+        });
+    }
+
+    function refuse(call, code, message, reason) {
+        call.done({
+            ok: false,
+            error: {
+                code: code,
+                message: message,
+                details: reason === undefined ? undefined : {
+                    reason: reason
+                }
+            }
+        });
+    }
+
+    function open(data, rows, undated) {
+        feedTopic(data);
+        const win = createTemporaryObject(windowComponent, tc);
+        GlobalStates.calendarOpen = true;
+        answerLists(rows, undated);
+        return win;
+    }
+
+    function chipOf(view, id) {
+        const found = [];
+        collect(view, item => item.row !== undefined && item.row !== null && item.row.id === id && item.button !== undefined, found);
+        return found.find(item => item.visible) ?? null;
+    }
+
+    function rowItemOf(view, id) {
+        const found = [];
+        collect(view, item => item.row !== undefined && item.row !== null && item.row.id === id && item.titleButton !== undefined, found);
+        return found[0] ?? null;
+    }
+
+    function collect(item, test, into) {
+        if (test(item))
+            into.push(item);
+        for (const child of item.children)
+            collect(child, test, into);
+        if (item.contentItem && item.contentItem !== item && !item.children.includes(item.contentItem))
+            collect(item.contentItem, test, into);
+    }
+
+    function listViews(item) {
+        const found = [];
+        collect(item, each => each.currentIndex !== undefined && each.model !== undefined && each.positionViewAtIndex !== undefined, found);
+        return found;
+    }
+
+    function texts(item) {
+        const found = [];
+        collect(item, each => each.text !== undefined && each.visible && typeof each.text === "string", found);
+        return found.map(each => each.text);
+    }
+
+    function ipcOf(win) {
+        return win.resources.find(each => each.target === "calendar") ?? win.data.find(each => each.target === "calendar");
+    }
+
+    function clickItem(item) {
+        mouseClick(item, item.width / 2, item.height / 2);
+    }
+
+    function inside(item, ancestor) {
+        for (let at = item; at !== null; at = at.parent) {
+            if (at === ancestor)
+                return true;
+        }
+        return false;
+    }
+
+    function focusItem() {
+        return tc.Window.activeFocusItem;
+    }
+
+    function test_clockPressTogglesTheWindowNotTheTopMenu() {
+        const area = Qt.createQmlObject(clockArea("../../modules/bar/BarContent.qml", "id: rightCenterGroup", "onPressed"), tc, "BarClockArea");
+        area.width = 100;
+        area.height = 30;
+        GlobalStates.topMenuOpen = true;
+        mousePress(area, 50, 15);
+        mouseRelease(area, 50, 15);
+        compare(GlobalStates.calendarOpen, true);
+        compare(GlobalStates.topMenuOpen, false);
+        compare(GlobalStates.topMenuTab, "");
+        mousePress(area, 50, 15);
+        mouseRelease(area, 50, 15);
+        compare(GlobalStates.calendarOpen, false);
+        compare(GlobalStates.topMenuOpen, false);
+        area.destroy();
+    }
+
+    function test_verticalClockClickTogglesTheWindow() {
+        const area = Qt.createQmlObject(clockArea("../../modules/verticalBar/VerticalClockWidget.qml", "id: mouseArea", "onClicked"), tc, "VerticalClockArea");
+        area.width = 40;
+        area.height = 80;
+        GlobalStates.topMenuOpen = true;
+        mouseClick(area, 20, 40, Qt.LeftButton);
+        compare(GlobalStates.calendarOpen, true);
+        compare(GlobalStates.topMenuOpen, false);
+        mouseClick(area, 20, 40, Qt.RightButton);
+        compare(GlobalStates.calendarOpen, true);
+        mouseClick(area, 20, 40, Qt.LeftButton);
+        compare(GlobalStates.calendarOpen, false);
+        area.destroy();
+    }
+
+    function clockArea(file, idLine, handler) {
+        const request = new XMLHttpRequest();
+        request.open("GET", Qt.resolvedUrl(file), false);
+        request.send();
+        const lines = request.responseText.split("\n");
+        const idAt = lines.findIndex(line => line.trim() === idLine);
+        verify(idAt > 0 && lines[idAt - 1].trim() === "MouseArea {", file + " has no MouseArea with " + idLine);
+        const indent = lines[idAt - 1].indexOf("MouseArea");
+        const end = lines.findIndex((line, index) => index > idAt && line === " ".repeat(indent) + "}");
+        const body = lines.slice(idAt, end);
+        const start = body.findIndex(line => line.trim().startsWith(handler + ":"));
+        verify(start >= 0, file + ": the clock's MouseArea has no " + handler);
+        const handlerIndent = body[start].indexOf(handler);
+        const stop = body.findIndex((line, index) => index > start && line === " ".repeat(handlerIndent) + "}");
+        const buttons = body.filter(line => line.trim().startsWith("acceptedButtons:"));
+        return "import QtQuick\nimport qs\nMouseArea {\n" + buttons.join("\n") + "\n" + body.slice(start, stop + 1).join("\n") + "\n}";
+    }
+
+    function test_escOutsideClickAndCloseClose() {
+        const win = open();
+        const body = win.body;
+        compare(win.window.visible, true);
+        compare(win.window.grab.active, true);
+        compare(win.window.grab.windows[0], win.window);
+        keyClick(Qt.Key_Escape);
+        compare(GlobalStates.calendarOpen, false);
+        compare(win.window.grab.active, false);
+
+        GlobalStates.calendarOpen = true;
+        compare(win.window.grab.active, true);
+        win.window.grab.cleared();
+        compare(GlobalStates.calendarOpen, false);
+
+        GlobalStates.calendarOpen = true;
+        clickItem(body.closeButton);
+        compare(GlobalStates.calendarOpen, false);
+        compare(Calendar.range, null);
+    }
+
+    function test_ipcOpenAtShowsTheDayAndHour() {
+        const win = open();
+        GlobalStates.calendarOpen = false;
+        const ipc = ipcOf(win);
+        GlobalStates.topMenuOpen = true;
+        ipc.openAt("2026-12-17", "15");
+        compare(GlobalStates.calendarOpen, true);
+        compare(GlobalStates.topMenuOpen, false);
+        const body = win.body;
+        compare(body.view, "week");
+        compare(body.weekView.activeDay, "2026-12-17");
+        compare(body.weekView.activeHour, 15);
+        compare(body.heading.text, "Week 51");
+        compare(JSON.stringify(Calendar.range), JSON.stringify(CalendarText.rangeOf("week", "2026-12-17")));
+        verify(body.weekView.grid.activeFocus);
+
+        ipc.openAt("2026-02-31", "27");
+        compare(body.weekView.activeDay, tc.today);
+        compare(body.weekView.activeHour, 14);
+
+        ipc.close();
+        compare(GlobalStates.calendarOpen, false);
+        ipc.toggle();
+        compare(GlobalStates.calendarOpen, true);
+        ipc.toggle();
+        compare(GlobalStates.calendarOpen, false);
+        ipc.open();
+        compare(GlobalStates.calendarOpen, true);
+    }
+
+    function test_weekMonthAgendaSwitchAndPaging() {
+        const win = open();
+        const body = win.body;
+        compare(body.view, "week");
+        compare(body.heading.text, "Week 49");
+        compare(body.miniMonth.band, "2026-11-30");
+        const bandedCells = [];
+        collect(body.miniMonth, item => item.banded === true, bandedCells);
+        compare(JSON.stringify(bandedCells.map(cell => cell.modelData)), JSON.stringify(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]));
+        keyClick(Qt.Key_N);
+        compare(body.day, "2026-12-10");
+        compare(body.heading.text, "Week 50");
+        compare(body.miniMonth.band, "2026-12-07");
+        keyClick(Qt.Key_PageUp);
+        keyClick(Qt.Key_P);
+        compare(body.day, "2026-11-26");
+        keyClick(Qt.Key_PageDown);
+        compare(body.day, tc.today);
+        compare(body.previousButton.Accessible.name, "Previous week");
+        mouseWheel(body.weekView.hours, 50, 50, 0, -120);
+        compare(body.day, tc.today);
+
+        keyClick(Qt.Key_M);
+        compare(body.view, "month");
+        compare(body.heading.text, "December 2026");
+        compare(body.miniMonth.band, "");
+        compare(JSON.stringify(Calendar.range), JSON.stringify(CalendarText.rangeOf("month", tc.today)));
+        keyClick(Qt.Key_N);
+        compare(body.heading.text, "January 2027");
+        mouseWheel(body.monthView, 200, 200, 0, 120);
+        compare(body.heading.text, "December 2026");
+        mouseWheel(body.monthView, 200, 200, 0, -120);
+        compare(body.heading.text, "January 2027");
+        compare(body.nextButton.Accessible.name, "Next month");
+        clickItem(body.previousButton);
+        compare(body.heading.text, "December 2026");
+
+        keyClick(Qt.Key_A);
+        compare(body.view, "agenda");
+        compare(body.heading.text, "Agenda");
+        compare(JSON.stringify(Calendar.range), JSON.stringify(CalendarText.rangeOf("agenda", body.day)));
+        compare(body.day, "2026-12-01");
+        keyClick(Qt.Key_PageDown);
+        compare(body.day, "2027-03-01");
+        compare(JSON.stringify(Calendar.range), JSON.stringify(CalendarText.rangeOf("agenda", "2027-03-01")));
+        compare(body.nextButton.Accessible.name, "Next page");
+
+        clickItem(body.viewButtons.children[0]);
+        compare(body.view, "week");
+        clickItem(body.viewButtons.children[1]);
+        compare(body.view, "month");
+    }
+
+    function test_titleClickReturnsToToday() {
+        const win = open();
+        const body = win.body;
+        keyClick(Qt.Key_N);
+        keyClick(Qt.Key_N);
+        compare(body.heading.text, "Week 51");
+        clickItem(body.heading);
+        compare(body.day, tc.today);
+        compare(body.heading.text, "Week 49");
+        compare(body.heading.activeFocusOnTab, false);
+        keyClick(Qt.Key_M);
+        keyClick(Qt.Key_N);
+        clickItem(body.heading);
+        compare(body.heading.text, "December 2026");
+    }
+
+    function test_monthCountButtonOpensTheAgendaAtItsDay() {
+        const rows = [event("1:1", "Invented one", "2026-12-09", 9, 10), event("2:1", "Invented two", "2026-12-09", 11, 12), event("3:1", "Invented three", "2026-12-09", 13, 14), event("4:1", "Invented four", "2026-12-09", 15, 16)];
+        const win = open({}, rows);
+        const body = win.body;
+        keyClick(Qt.Key_M);
+        answerLists(rows);
+        const wideCell = body.monthView.monthGrid.cells.itemAt(body.monthView.gridDays.indexOf("2026-12-09"));
+        compare(wideCell.moreButton.visible, true);
+        compare(wideCell.moreButton.Accessible.name, "2 more");
+        compare(wideCell.countButton.visible, false);
+        clickItem(wideCell.moreButton);
+        compare(body.view, "agenda");
+        compare(body.day, "2026-12-09");
+        compare(JSON.stringify(Calendar.range), JSON.stringify(CalendarText.rangeOf("agenda", "2026-12-09")));
+
+        win.window.screen = {
+            name: "narrow",
+            width: 400,
+            height: 900
+        };
+        keyClick(Qt.Key_T);
+        keyClick(Qt.Key_M);
+        answerLists(rows);
+        compare(body.narrow, true);
+        const cell = body.monthView.monthGrid.cells.itemAt(body.monthView.gridDays.indexOf("2026-12-09"));
+        verify(body.monthView.monthGrid.counts);
+        compare(cell.moreButton.visible, false);
+        compare(cell.countButton.visible, true);
+        compare(cell.countButton.Accessible.name, "4 events on Wed, 09/12");
+        const label = cell.countButton.contentItem;
+        compare(label.text, "4 events");
+        compare(label.wrapMode, Text.WordWrap);
+        const word = Qt.createQmlObject("import QtQuick\nTextMetrics { text: \"events\" }", tc);
+        word.font = label.font;
+        verify(label.contentWidth >= word.advanceWidth, "the word is broken: " + label.contentWidth + " < " + word.advanceWidth);
+        clickItem(cell.countButton);
+        compare(body.view, "agenda");
+        compare(body.day, "2026-12-09");
+        word.destroy();
+    }
+
+    function test_rowsAreRowModelWithCurrentIndexMinusOne() {
+        const rows = [event("1:1", "Invented early", tc.today, 15, 16), event("2:1", "Invented late", tc.today, 17, 18)];
+        const undated = [Frames.row({
+                id: "5:0",
+                title: "Invented errand"
+            }), Frames.row({
+                id: "6:0",
+                title: "Invented chore"
+            })];
+        const win = open({}, rows, undated);
+        const body = win.body;
+        keyClick(Qt.Key_A);
+        answerLists(rows, undated);
+        const lists = listViews(body);
+        verify(lists.length >= 2, "found " + lists.length + " lists");
+        for (const list of lists) {
+            compare(list.currentIndex, -1);
+            compare(list.model.objectProp, "id");
+            verify(list.model.rows !== undefined, "a list's model is not a RowModel");
+        }
+        compare(body.undatedPanel.items.count, 2);
+        const late = rowItemOf(body.agendaView, "2:1");
+        late.titleButton.forceActiveFocus();
+        feedTopic({
+            occurrences: {
+                rev: 2,
+                count: 2
+            }
+        });
+        answerLists([event("2:1", "Invented late", tc.today, 13, 14), event("1:1", "Invented early", tc.today, 15, 16)], undated);
+        for (const list of lists)
+            compare(list.currentIndex, -1);
+        verify(rowItemOf(body.agendaView, "2:1").titleButton.activeFocus, "the focused row kept its focus through the move");
+    }
+
+    function test_rowActionsUseTheIdCapturedAtTheClick() {
+        const first = event("1:1", "Invented first", tc.today, 15, 16);
+        const second = event("2:1", "Invented second", tc.today, 17, 18);
+        const win = open({}, [first, second]);
+        const body = win.body;
+        keyClick(Qt.Key_A);
+        answerLists([first, second]);
+        const row = rowItemOf(body.agendaView, "1:1");
+        const tick = row.children[0].children[0];
+        const point = tick.mapToItem(tc, tick.width / 2, tick.height / 2);
+        mousePress(tc, point.x, point.y);
+        feedTopic({
+            occurrences: {
+                rev: 2,
+                count: 2
+            }
+        });
+        answerLists([second, event("1:1", "Invented first", tc.today, 19, 20, {
+                rev: 2
+            })]);
+        mouseRelease(tc, point.x, point.y);
+        compare(lastCallOf("calendar.set_done").args.id, "1:1");
+    }
+
+    function test_feedRowKeyShowsTheReadOnlyLineAndKeepsFocus() {
+        const work = Frames.feed({
+            id: "work",
+            label: "Invented work",
+            slot: 0
+        });
+        const review = event("9:1", "Invented review", tc.today, 16, 17, {
+            source: "feed",
+            feed: "work"
+        });
+        const win = open({
+            feeds: [work]
+        }, [review]);
+        const body = win.body;
+        const chip = chipOf(body.weekView, "9:1");
+        chip.button.forceActiveFocus();
+        keyClick(Qt.Key_X);
+        compare(body.flashLine.visible, true);
+        compare(body.flashLine.text, "Invented work events are read-only. Change them where they come from.");
+        verify(chip.button.activeFocus);
+        compare(callsOf("calendar.set_done").length, 0);
+        keyClick(Qt.Key_Tab);
+        compare(body.flashLine.visible, false);
+
+        chip.button.forceActiveFocus();
+        keyClick(Qt.Key_Delete);
+        compare(body.flashLine.visible, true);
+        compare(callsOf("calendar.delete").length, 0);
+        verify(chip.button.activeFocus);
+        Backend.now += 4999;
+        compare(body.flashLine.visible, true);
+        Backend.now += 1;
+        compare(body.flashLine.visible, false);
+
+        chip.button.forceActiveFocus();
+        keyClick(Qt.Key_E);
+        compare(body.flashLine.visible, true);
+        mouseClick(body, 30, body.height - 25);
+        compare(body.flashLine.visible, false);
+    }
+
+    function test_snoozeOnlyOnAReminderedRowAndNeverWhileMuted() {
+        const next = event("3:1", "Invented standup", tc.today, 15, 16, {
+            reminder: true
+        });
+        const win = open({
+            today: [next]
+        });
+        const strip = win.body.nextUp;
+        const snooze = () => {
+            const found = [];
+            collect(strip, item => item.Accessible.name === "Snooze 10 min" && item.clicked !== undefined, found);
+            return found[0];
+        };
+        compare(strip.row.id, "3:1");
+        compare(snooze().visible, false);
+        feedTopic({
+            today: [Object.assign({}, next, {
+                    rev: 2,
+                    reminder: false,
+                    reminded: true
+                })]
+        });
+        compare(snooze().visible, true);
+        clickItem(snooze());
+        compare(JSON.stringify(lastCallOf("calendar.snooze").args), JSON.stringify({
+            id: "3:1",
+            minutes: 10
+        }));
+        feedTopic({
+            today: [Object.assign({}, next, {
+                    rev: 2,
+                    reminder: false,
+                    reminded: true
+                })],
+            reminders: {
+                muted: true,
+                default_min: 10
+            }
+        });
+        compare(snooze().visible, false);
+        verify(texts(strip).includes("All reminders are muted."));
+    }
+
+    function test_snoozeActsOnTheRowCapturedAtThePress() {
+        const standup = event("3:1", "Invented standup", tc.today, 15, 16, {
+            reminded: true
+        });
+        const call = event("4:1", "Invented call", tc.today, 15, 16, {
+            reminded: true
+        });
+        const win = open({
+            today: [standup]
+        });
+        const strip = win.body.nextUp;
+        const found = [];
+        collect(strip, item => item.Accessible.name === "Snooze 10 min" && item.clicked !== undefined, found);
+        const snooze = found[0];
+        verify(snooze.visible);
+        const point = snooze.mapToItem(tc, snooze.width / 2, snooze.height / 2);
+        mousePress(tc, point.x, point.y);
+        feedTopic({
+            today: [call]
+        });
+        compare(strip.row.id, "4:1");
+        verify(snooze.visible, "the next row is reminded too, so the button stays under the pointer");
+        mouseRelease(tc, point.x, point.y);
+        compare(JSON.stringify(callsOf("calendar.snooze").map(each => each.args)), JSON.stringify([
+            {
+                id: "3:1",
+                minutes: 10
+            }
+        ]));
+    }
+
+    function test_hidingTheWindowClosesItsDialogs_data() {
+        return [
+            {
+                tag: "outside click",
+                hide: win => win.window.grab.cleared()
+            },
+            {
+                tag: "clock",
+                hide: () => GlobalStates.calendarOpen = false
+            },
+            {
+                tag: "IPC close",
+                hide: win => ipcOf(win).close()
+            }
+        ];
+    }
+
+    function test_hidingTheWindowClosesItsDialogs(row) {
+        const work = Frames.feed({
+            id: "work",
+            label: "Invented work",
+            slot: 0
+        });
+        const win = open({
+            feeds: [work]
+        });
+        const body = win.body;
+        const link = "https://feeds.invalid/axon-c16-hide-link/basic.ics";
+        body.openAddCalendar(body.newEventButton);
+        tryCompare(body.addCalendarDialog, "shown", true);
+        body.addCalendarDialog.linkField.text = link;
+        body.openCard({
+            day: tc.today,
+            hour: 15,
+            allDay: false,
+            rect: Qt.rect(200, 200, 120, 40)
+        }, body.newEventButton);
+        body.card.datePicker.open(tc.today, body.newEventButton);
+        body.card.reminderField.choices.open();
+        body.eventDialog.openNew({
+            title: "Invented errand"
+        }, body.newEventButton);
+        body.eventDialog.datePicker.open(tc.today, body.newEventButton);
+        body.eventDialog.repeatField.choices.open();
+        body.openDatePicker(body.newEventButton);
+        body.openEditCalendar(work, body.newEventButton);
+        const popups = {
+            card: body.card,
+            cardPicker: body.card.datePicker,
+            cardReminders: body.card.reminderField.choices,
+            eventDialog: body.eventDialog,
+            eventPicker: body.eventDialog.datePicker,
+            eventRepeat: body.eventDialog.repeatField.choices,
+            datePicker: body.datePicker,
+            addCalendar: body.addCalendarDialog,
+            editCalendar: body.calendarEditDialog
+        };
+        const shownPopups = () => Object.keys(popups).filter(key => popups[key].visible);
+        compare(shownPopups(), Object.keys(popups));
+        row.hide(win);
+        compare(GlobalStates.calendarOpen, false);
+        compare(win.window.visible, false);
+        compare(shownPopups(), []);
+        verify(body.addCalendarDialog.linkField.text === "", "the link is cleared as the window hides");
+
+        GlobalStates.calendarOpen = true;
+        settle();
+        compare(shownPopups(), []);
+    }
+
+    function test_nextUpStripShowsTheEventsOwnReminder() {
+        const next = event("3:1", "Invented standup", tc.today, 15, 16, {
+            reminder: true
+        });
+        const win = open({
+            today: [next]
+        });
+        const strip = win.body.nextUp;
+        const get = lastCallOf("calendar.get");
+        compare(get.args.id, "3:1");
+        verify(!texts(strip).some(text => text.startsWith("Reminder")));
+        answer(get, {
+            id: "3:1",
+            reminders: [25, 5]
+        });
+        verify(texts(strip).includes("Reminder 25 min before"));
+        feedTopic({
+            today: [Object.assign({}, next, {
+                    rev: 2
+                })]
+        });
+        compare(callsOf("calendar.get").length, 1);
+        const later = event("4:1", "Invented call", tc.today, 18, 19, {
+            reminder: true
+        });
+        feedTopic({
+            today: [later]
+        });
+        refuse(lastCallOf("calendar.get"), "not_found", "gone");
+        verify(!texts(strip).some(text => text.startsWith("Reminder")));
+    }
+
+    function test_muteButtonLabels() {
+        const win = open();
+        const body = win.body;
+        compare(body.muteButton.mainText, "Mute all reminders");
+        compare(body.muteButton.Accessible.name, "Mute all reminders");
+        compare(body.muteButton.checkable, false);
+        clickItem(body.muteButton);
+        compare(JSON.stringify(lastCallOf("calendar.set_muted").args), JSON.stringify({
+            muted: true
+        }));
+        answer(lastCallOf("calendar.set_muted"));
+        feedTopic({
+            reminders: {
+                muted: true,
+                default_min: 10
+            }
+        });
+        compare(body.muteButton.mainText, "Unmute all reminders");
+        compare(body.muteButton.Accessible.name, "Unmute all reminders");
+        const lines = [];
+        for (let index = 0; index < body.statusRepeater.count; index++)
+            lines.push(body.statusRepeater.itemAt(index));
+        const muted = lines.find(line => line.text === "All reminders are muted.");
+        verify(muted !== undefined);
+        compare(muted.actionText, "Unmute all reminders");
+        keyClick(Qt.Key_M, Qt.ShiftModifier);
+        compare(JSON.stringify(lastCallOf("calendar.set_muted").args), JSON.stringify({
+            muted: false
+        }));
+    }
+
+    function test_undoSnackbar10sPausedOnFocusAndNeverPastTheToken() {
+        const errand = event("7:1", "Invented errand", tc.today, 16, 17);
+        const win = open({}, [errand]);
+        const body = win.body;
+        const snackbar = body.snackbar;
+        chipOf(body.weekView, "7:1").button.forceActiveFocus();
+        keyClick(Qt.Key_Delete);
+        const remove = lastCallOf("calendar.delete");
+        compare(JSON.stringify(remove.args), JSON.stringify({
+            id: "7:1",
+            scope: "event"
+        }));
+        answer(remove, {
+            undo: "token-1"
+        });
+        compare(snackbar.shown, true);
+        compare(snackbar.offer.text, "Deleted \"Invented errand\".");
+        verify(snackbar.undoButton.activeFocus);
+        Backend.now += 15000;
+        compare(snackbar.shown, true);
+        body.weekView.grid.forceActiveFocus();
+        Backend.now += 9000;
+        compare(snackbar.shown, true);
+        Backend.now += 2000;
+        compare(snackbar.shown, false);
+
+        chipOf(body.weekView, "7:1").button.forceActiveFocus();
+        keyClick(Qt.Key_Delete);
+        answer(lastCallOf("calendar.delete"), {
+            undo: "token-2"
+        });
+        verify(snackbar.undoButton.activeFocus);
+        Backend.now += 28000;
+        compare(snackbar.shown, true);
+        Backend.now += 1500;
+        compare(snackbar.shown, false);
+        compare(Calendar.undoOffer, null);
+        keyClick(Qt.Key_U);
+        compare(callsOf("calendar.restore").length, 0);
+    }
+
+    function test_undoSnackbarAppearsAtOnceUnderReducedMotion() {
+        const win = open();
+        const snackbar = win.body.snackbar;
+        snackbar.reducedMotion = true;
+        Calendar.undoOffer = CalendarText.undoOffer("delete", {
+            id: "7:1",
+            title: "Invented errand",
+            scope: "event",
+            undo: "token"
+        }, Backend.now, text => text);
+        compare(snackbar.shown, true);
+        compare(snackbar.opacity, 1);
+        Calendar.dismissUndo();
+        compare(snackbar.visible, false);
+        snackbar.reducedMotion = false;
+        Calendar.undoOffer = CalendarText.undoOffer("tick", {
+            id: "7:1",
+            title: "Invented errand"
+        }, Backend.now, text => text);
+        verify(snackbar.opacity < 1, "without reduced motion the snackbar fades in");
+        tryCompare(snackbar, "opacity", 1, 2000);
+    }
+
+    function test_chipAccessibleNameIncludesItsCalendar() {
+        const work = Frames.feed({
+            id: "work",
+            label: "Invented work",
+            slot: 0
+        });
+        const rows = [event("9:1", "Invented review", tc.today, 16, 17, {
+                source: "feed",
+                feed: "work"
+            }), event("8:1", "Invented lunch", tc.today, 12, 13), event("7:1", "Invented gym", tc.today, 18, 19, {
+                done_at: 1
+            }), allDay("6:1", "Invented offsite", tc.today, {
+                source: "feed",
+                feed: "work"
+            })];
+        const win = open({
+            feeds: [work]
+        }, rows);
+        const week = win.body.weekView;
+        compare(chipOf(week, "9:1").button.Accessible.name, "Invented review, Invented work");
+        compare(chipOf(week, "8:1").button.Accessible.name, "Invented lunch, My events");
+        compare(chipOf(week, "7:1").button.Accessible.name, "Invented gym, My events, done");
+        compare(chipOf(week, "6:1").button.Accessible.name, "Invented offsite, Invented work");
+        keyClick(Qt.Key_M);
+        answerLists(rows);
+        compare(chipOf(win.body.monthView, "6:1").button.Accessible.name, "Invented offsite, Invented work");
+    }
+
+    function test_cutChipShowsAToolTipOnHoverAndFocus() {
+        const rows = [event("1:1", "Invented quarterly planning review for the whole platform team and its guests", tc.today, 16, 16.5), event("2:1", "Gym", tc.today, 18, 18.5)];
+        const win = open({}, rows);
+        const week = win.body.weekView;
+        const cut = chipOf(week, "1:1");
+        const whole = chipOf(week, "2:1");
+        compare(cut.cut, true);
+        compare(whole.cut, false);
+        const tipOf = chip => chip.button.resources.find(item => item.internalVisibleCondition !== undefined);
+        compare(tipOf(cut).internalVisibleCondition, false);
+        mouseMove(cut, cut.width / 2, cut.height / 2);
+        tryCompare(tipOf(cut), "internalVisibleCondition", true);
+        compare(tipOf(cut).content, "Invented quarterly planning review for the whole platform team and its guests");
+        mouseMove(tc, 1, 1);
+        tryCompare(tipOf(cut), "internalVisibleCondition", false);
+        cut.button.forceActiveFocus();
+        compare(tipOf(cut).internalVisibleCondition, true);
+        whole.button.forceActiveFocus();
+        mouseMove(whole, whole.width / 2, whole.height / 2);
+        compare(tipOf(whole).internalVisibleCondition, false);
+    }
+
+    function test_agendaNowLine() {
+        const rows = [event("1:1", "Invented ended", tc.today, 9, 10), event("2:1", "Invented coming", tc.today, 16, 17), allDay("3:1", "Invented all day", tc.today), event("4:1", "Invented tomorrow", "2026-12-04", 9, 10)];
+        const win = open({}, rows);
+        const body = win.body;
+        keyClick(Qt.Key_A);
+        answerLists(rows);
+        const kinds = body.agendaView.entries.map(entry => entry.kind === "row" ? entry.row.id : entry.kind);
+        compare(JSON.stringify(kinds), JSON.stringify(["day", "3:1", "1:1", "now", "2:1", "day", "4:1", "gap", "gap", "gap", "gap", "gap", "gap", "gap", "gap", "gap", "gap", "gap", "gap", "fold"]));
+        Backend.now = at(tc.today, 18, 0);
+        const later = body.agendaView.entries.map(entry => entry.kind === "row" ? entry.row.id : entry.kind);
+        compare(JSON.stringify(later.slice(0, 6)), JSON.stringify(["day", "3:1", "1:1", "2:1", "now", "day"]));
+    }
+
+    function test_gridFocusOutlineOnlyUnderKeyboardFocus() {
+        const win = open();
+        const body = win.body;
+        const grid = body.weekView.grid;
+        verify(grid.activeFocus);
+        compare(grid.outlined, false);
+        keyClick(Qt.Key_Right);
+        compare(grid.outlined, true);
+        compare(body.weekView.activeIndex, 4);
+        grid.pointed(1, 10);
+        compare(grid.outlined, false);
+        compare(body.weekView.activeIndex, 1);
+        body.todayButton.forceActiveFocus();
+        keyClick(Qt.Key_Tab);
+        keyClick(Qt.Key_Backtab);
+        body.previousButton.forceActiveFocus(Qt.TabFocusReason);
+        grid.forceActiveFocus(Qt.TabFocusReason);
+        compare(grid.outlined, true);
+        keyClick(Qt.Key_M);
+        verify(body.monthView.grid.activeFocus);
+        compare(body.monthView.grid.outlined, false);
+        keyClick(Qt.Key_Down);
+        compare(body.monthView.grid.outlined, true);
+    }
+
+    function test_slotStyleTable() {
+        const feeds = [];
+        const rows = [];
+        for (let slot = 0; slot < 8; slot++) {
+            feeds.push(Frames.feed({
+                id: "feed" + slot,
+                label: "Invented calendar " + slot,
+                slot: slot
+            }));
+            rows.push(event("1" + slot + ":1", "Invented event " + slot, "2026-12-0" + (1 + slot % 6), 9 + slot, 10 + slot, {
+                source: "feed",
+                feed: "feed" + slot
+            }));
+        }
+        const win = open({
+            feeds: feeds
+        }, rows);
+        const glyphs = ["circle", "square", "change_history", "diamond", "hexagon", "pentagon", "star", "bookmark"];
+        for (let slot = 0; slot < 8; slot++) {
+            const chip = chipOf(win.body.weekView, "1" + slot + ":1");
+            compare(JSON.stringify(chip.style), JSON.stringify(CalendarText.slotStyle(slot)));
+            compare(chip.style.glyph, glyphs[slot]);
+            compare(chip.outlined, slot >= 5);
+            const found = [];
+            collect(chip, item => item.text === glyphs[slot] && item.visible, found);
+            compare(found.length, 1, "slot " + slot + " shows its glyph");
+        }
+    }
+
+    function test_undatedPanelAddUsesQuickAdd() {
+        const win = open();
+        const panel = win.body.undatedPanel;
+        panel.field.forceActiveFocus();
+        keyClick(Qt.Key_P);
+        keyClick(Qt.Key_A);
+        keyClick(Qt.Key_Y);
+        compare(win.body.view, "week");
+        compare(lastCallOf("calendar.parse").args.text, "pay");
+        panel.field.text = "tomorrow 14:00 Invented dentist";
+        answer(lastCallOf("calendar.parse"), {
+            title: "Invented dentist",
+            date: "2026-12-04",
+            time: "14:00",
+            spans: [[0, 14]]
+        });
+        verify(texts(panel).includes("Invented dentist, Fri, 04/12 at 14:00. Reminder 10 min before."));
+        keyClick(Qt.Key_Return);
+        compare(JSON.stringify(lastCallOf("calendar.quick_add").args), JSON.stringify({
+            text: "tomorrow 14:00 Invented dentist"
+        }));
+        compare(callsOf("calendar.add").length, 0);
+        refuse(lastCallOf("calendar.quick_add"), "invalid_args", "27:00 is not a time");
+        compare(panel.field.text, "tomorrow 14:00 Invented dentist");
+        verify(texts(panel).includes("Could not add that: 27:00 is not a time. Your text is still in the field."));
+        compare(panel.adding, false);
+
+        panel.field.text = "friday Invented garage";
+        answer(lastCallOf("calendar.parse"), {
+            title: "Invented garage",
+            date: "2026-12-04",
+            time: "09:00",
+            spans: [[0, 6]]
+        });
+        const remove = [];
+        collect(panel, item => item.Accessible.name === "Remove reminder" && item.visible, remove);
+        clickItem(remove[0]);
+        verify(texts(panel).includes("Invented garage, Fri, 04/12 at 09:00. No reminder."));
+        clickItem(panel.addButton);
+        compare(JSON.stringify(lastCallOf("calendar.quick_add").args), JSON.stringify({
+            text: "friday Invented garage",
+            reminders: []
+        }));
+        answer(lastCallOf("calendar.quick_add"), {
+            id: "12:0"
+        });
+        compare(panel.field.text, "");
+        verify(texts(panel).includes("Added \"Invented garage\", Fri, 04/12 at 09:00."));
+    }
+
+    function test_undoTickCallsSetDoneFalse() {
+        const errand = event("7:1", "Invented errand", tc.today, 16, 17);
+        const win = open({}, [errand]);
+        const body = win.body;
+        chipOf(body.weekView, "7:1").button.forceActiveFocus();
+        keyClick(Qt.Key_X);
+        compare(JSON.stringify(lastCallOf("calendar.set_done").args), JSON.stringify({
+            id: "7:1",
+            done: true
+        }));
+        answer(lastCallOf("calendar.set_done"));
+        compare(body.snackbar.shown, true);
+        compare(body.snackbar.offer.text, "Marked \"Invented errand\" done.");
+        clickItem(body.snackbar.undoButton);
+        compare(JSON.stringify(lastCallOf("calendar.set_done").args), JSON.stringify({
+            id: "7:1",
+            done: false
+        }));
+    }
+
+    function test_undoGiveADayRestoresTheOldDate() {
+        const win = open();
+        const errand = Frames.row({
+            id: "5:0",
+            title: "Invented errand"
+        });
+        Calendar.giveDay(errand, {
+            date: "2026-12-05"
+        }, null);
+        answer(lastCallOf("calendar.update"), {
+            id: "5:0"
+        });
+        compare(win.body.snackbar.shown, true);
+        compare(win.body.snackbar.offer.text, "Moved \"Invented errand\" to Sat, 05/12.");
+        win.body.weekView.grid.forceActiveFocus();
+        keyClick(Qt.Key_U);
+        compare(JSON.stringify(lastCallOf("calendar.update").args), JSON.stringify({
+            id: "5:0",
+            date: null,
+            start_at: null
+        }));
+        compare(win.body.snackbar.shown, false);
+    }
+
+    function test_calendarCallsPassFitsOneFrame() {
+        const win = open();
+        const panel = win.body.undatedPanel;
+        const sent = () => Backend.calls.filter(call => call.method !== "calendar.list").length;
+        const before = sent();
+        panel.field.text = "€".repeat(30000);
+        panel.field.forceActiveFocus();
+        keyClick(Qt.Key_Return);
+        compare(JSON.stringify(Backend.calls.filter(call => call.method !== "calendar.list").slice(before).map(call => call.method)), "[]");
+        verify(texts(panel).includes("Could not add that: too long to send through axon. Your text is still in the field."));
+        compare(panel.field.text.length, 30000);
+    }
+
+    function test_monthFreeClickOpensTheCardAllDay() {
+        const lunch = event("8:1", "Invented lunch", "2026-12-09", 12, 13);
+        const win = open({}, [lunch]);
+        const body = win.body;
+        keyClick(Qt.Key_M);
+        answerLists([lunch]);
+        const month = body.monthView;
+        const cell = month.monthGrid.cells.itemAt(month.gridDays.indexOf("2026-12-10"));
+        mouseClick(cell, cell.width / 2, cell.height - 10);
+        compare(body.card.shown, true);
+        compare(body.card.day, "2026-12-10");
+        compare(body.card.allDay, true);
+        verify(inside(focusItem(), body.card.contentItem));
+        keyClick(Qt.Key_Escape);
+        compare(body.card.shown, false);
+        compare(GlobalStates.calendarOpen, true);
+        verify(month.grid.activeFocus);
+        compare(month.activeDay, "2026-12-10");
+        keyClick(Qt.Key_Right);
+        keyClick(Qt.Key_Return);
+        compare(body.card.shown, true);
+        compare(body.card.day, "2026-12-11");
+        compare(body.card.allDay, true);
+        keyClick(Qt.Key_Escape);
+        const lunchCell = month.monthGrid.cells.itemAt(month.gridDays.indexOf("2026-12-09"));
+        clickItem(chipOf(month, "8:1"));
+        compare(body.card.shown, false);
+        compare(lastCallOf("calendar.get").args.id, "8:1");
+        compare(body.eventDialog.shown, true);
+        verify(lunchCell !== null);
+    }
+
+    function test_newEventCardIsModalWithoutScrimAndOutsideClickOnAFreeSlotMovesIt() {
+        const review = event("9:1", "Invented review", "2026-11-30", 15, 16);
+        const win = open({}, [review]);
+        const body = win.body;
+        const grid = body.weekView.timeGrid;
+        const slotPoint = (index, hour) => grid.mapToItem(tc, index * grid.dayWidth + grid.dayWidth / 2, hour * grid.hourHeight + grid.hourHeight / 2);
+        let point = slotPoint(1, 10);
+        mouseClick(tc, point.x, point.y);
+        const card = body.card;
+        compare(card.shown, true);
+        compare(card.modal, true);
+        compare(card.dim, false);
+        compare(card.day, "2026-12-01");
+        compare(card.allDay, false);
+        compare(card.from.minuteOfDay, 10 * 60);
+        const slotRect = grid.mapToItem(body, 1 * grid.dayWidth, 10 * grid.hourHeight, grid.dayWidth, grid.hourHeight);
+        compare(JSON.stringify(card.slot.rect), JSON.stringify(Qt.rect(slotRect.x, slotRect.y, slotRect.width, slotRect.height)));
+        verify(card.card.x >= 0 && card.card.y >= 0 && card.card.x + card.card.width <= body.width && card.card.y + card.card.height <= body.height, "the card stays inside the window");
+
+        point = slotPoint(4, 11);
+        mouseClick(tc, point.x, point.y);
+        compare(card.shown, true);
+        compare(card.day, "2026-12-04");
+        compare(card.from.minuteOfDay, 11 * 60);
+
+        const next = body.nextButton.mapToItem(tc, body.nextButton.width / 2, body.nextButton.height / 2);
+        mouseClick(tc, next.x, next.y);
+        compare(card.shown, false);
+        compare(body.day, tc.today);
+        verify(body.weekView.grid.activeFocus);
+
+        point = slotPoint(5, 15);
+        mouseClick(tc, point.x, point.y);
+        compare(card.shown, true);
+        verify(card.card.x > chipOf(body.weekView, "9:1").mapToItem(body, 0, 0).x + 200, "the card is clear of the chip");
+        const chip = chipOf(body.weekView, "9:1");
+        const onChip = chip.mapToItem(tc, chip.width / 2, chip.height / 2);
+        const gets = callsOf("calendar.get").length;
+        mouseClick(tc, onChip.x, onChip.y);
+        compare(card.shown, false);
+        compare(callsOf("calendar.get").length, gets);
+    }
+
+    function test_dialogKeys() {
+        const own = event("7:1", "Invented errand", tc.today, 16, 17);
+        const win = open({}, [own]);
+        const body = win.body;
+        const grid = body.weekView.grid;
+        keyClick(Qt.Key_Return);
+        const card = body.card;
+        compare(card.shown, true);
+        verify(card.titleField.activeFocus);
+        for (let step = 0; step < 12; step++) {
+            keyClick(Qt.Key_Tab);
+            verify(inside(focusItem(), card.contentItem), "Tab left the card at step " + step);
+        }
+        for (let step = 0; step < 12; step++) {
+            keyClick(Qt.Key_Backtab);
+            verify(inside(focusItem(), card.contentItem), "Shift+Tab left the card at step " + step);
+        }
+        keyClick(Qt.Key_Escape);
+        compare(card.shown, false);
+        verify(grid.activeFocus);
+        compare(GlobalStates.calendarOpen, true);
+
+        keyClick(Qt.Key_Return);
+        card.titleField.forceActiveFocus();
+        keyClick(Qt.Key_I);
+        keyClick(Qt.Key_Return);
+        compare(lastCallOf("calendar.add").args.title, "i");
+        answer(lastCallOf("calendar.add"), {
+            id: "20:0"
+        });
+        compare(card.shown, false);
+        verify(grid.activeFocus);
+
+        const chip = chipOf(body.weekView, "7:1");
+        chip.button.forceActiveFocus();
+        keyClick(Qt.Key_Return);
+        const dialog = body.eventDialog;
+        compare(dialog.shown, true);
+        compare(lastCallOf("calendar.get").args.id, "7:1");
+        answer(lastCallOf("calendar.get"), {
+            id: "7:1",
+            event: "7",
+            source: "local",
+            feed: null,
+            title: "Invented errand",
+            location: "",
+            notes: "",
+            start_at: own.start_at,
+            end_at: own.end_at,
+            all_day: false,
+            tz: null,
+            rrule: null,
+            repeats_text: null,
+            reminders: [10],
+            done_at: null,
+            editable: true
+        });
+        compare(dialog.mode, "view");
+        verify(inside(focusItem(), dialog.contentItem));
+        for (let step = 0; step < 8; step++) {
+            keyClick(Qt.Key_Tab);
+            verify(inside(focusItem(), dialog.contentItem), "Tab left the dialog at step " + step);
+        }
+        keyClick(Qt.Key_Escape);
+        compare(dialog.shown, false);
+        verify(chip.button.activeFocus);
+        compare(GlobalStates.calendarOpen, true);
+        keyClick(Qt.Key_Escape);
+        compare(GlobalStates.calendarOpen, false);
+    }
+
+    function test_addAndEditCalendarFromThePanel() {
+        const work = Frames.feed({
+            id: "work",
+            label: "Invented work",
+            slot: 0,
+            status: "error",
+            fetched_at: at(tc.today, 9, 10),
+            error: {
+                code: "fetch_failed",
+                message: "the server answered 404"
+            }
+        });
+        const club = Frames.feed({
+            id: "club",
+            label: "Invented club",
+            slot: 5,
+            status: "offline",
+            fetched_at: at(tc.today, 11, 40)
+        });
+        const win = open({
+            feeds: [work, club]
+        });
+        const body = win.body;
+        const legend = body.feedLegend;
+        const lines = [];
+        for (let index = 0; index < body.statusRepeater.count; index++)
+            lines.push(body.statusRepeater.itemAt(index));
+        const errorLine = lines.find(line => line.text === "Invented work: the server answered 404. Its events are shown as of 09:10.");
+        const offlineLine = lines.find(line => line.text === "Invented club is offline. Its events are shown as of 11:40.");
+        verify(errorLine !== undefined && offlineLine !== undefined, JSON.stringify(lines.map(line => line.text)));
+        compare(errorLine.kind, "error");
+        compare(errorLine.actionText, "Edit calendar");
+        compare(offlineLine.actionText, "Check now");
+        offlineLine.action();
+        compare(JSON.stringify(lastCallOf("calendar.refresh").args), JSON.stringify({
+            feed: "club"
+        }));
+        verify(texts(legend).includes("Invented work, the server answered 404, as of 09:10"));
+        verify(texts(legend).includes("Invented club, offline, as of 11:40"));
+
+        legend.addButton.forceActiveFocus();
+        clickItem(legend.addButton);
+        compare(body.addCalendarDialog.shown, true);
+        body.addCalendarDialog.added("Invented choir");
+        body.addCalendarDialog.close();
+        compare(body.addCalendarDialog.shown, false);
+        verify(legend.addButton.activeFocus);
+        verify(body.statusLines.some(line => line.text === "Added Invented choir."));
+
+        const edit = [];
+        collect(legend, item => item.Accessible.name === "Edit Invented club" && item.clicked !== undefined, edit);
+        edit[0].forceActiveFocus();
+        clickItem(edit[0]);
+        compare(body.calendarEditDialog.shown, true);
+        compare(body.calendarEditDialog.feed.id, "club");
+        keyClick(Qt.Key_Escape);
+        compare(body.calendarEditDialog.shown, false);
+        verify(edit[0].activeFocus);
+        compare(GlobalStates.calendarOpen, true);
+
+        const errorNow = [];
+        for (let index = 0; index < body.statusRepeater.count; index++)
+            errorNow.push(body.statusRepeater.itemAt(index));
+        errorNow.find(line => line.actionText === "Edit calendar").action();
+        compare(body.calendarEditDialog.shown, true);
+        compare(body.calendarEditDialog.feed.id, "work");
+        keyClick(Qt.Key_Escape);
+
+        const show = [];
+        collect(legend, item => item.label !== undefined && item.label.startsWith("Invented club"), show);
+        show[0].forceActiveFocus();
+        clickItem(show[0]);
+        compare(body.hidden.club, true);
+        clickItem(show[0]);
+        compare(body.hidden.club, false);
+    }
+
+    function test_windowKeys() {
+        const own = event("7:1", "Invented errand", tc.today, 16, 17);
+        const win = open({}, [own]);
+        const body = win.body;
+        const week = body.weekView;
+        verify(week.grid.activeFocus);
+        compare(week.activeIndex, 3);
+        compare(week.activeHour, 14);
+        keyClick(Qt.Key_Left);
+        compare(week.activeIndex, 2);
+        keyClick(Qt.Key_Up);
+        compare(week.activeHour, 13);
+        keyClick(Qt.Key_Home);
+        compare(week.activeIndex, 0);
+        keyClick(Qt.Key_Left);
+        compare(week.activeIndex, 0);
+        keyClick(Qt.Key_End);
+        compare(week.activeIndex, 6);
+        keyClick(Qt.Key_Right);
+        compare(week.activeIndex, 6);
+        keyClick(Qt.Key_Down);
+        compare(week.activeHour, 14);
+        for (let step = 0; step < 15; step++)
+            keyClick(Qt.Key_Up);
+        compare(week.activeHour, -1);
+        compare(week.grid.Accessible.name, "Sun, 06/12, all day, free");
+
+        keyClick(Qt.Key_X);
+        keyClick(Qt.Key_Delete);
+        keyClick(Qt.Key_U);
+        compare(callsOf("calendar.set_done").length + callsOf("calendar.delete").length + callsOf("calendar.restore").length, 0);
+
+        keyClick(Qt.Key_N);
+        compare(body.day, "2026-12-10");
+        keyClick(Qt.Key_T);
+        compare(body.day, tc.today);
+        compare(week.activeIndex, 3);
+        keyClick(Qt.Key_PageDown);
+        keyClick(Qt.Key_P);
+        compare(body.day, tc.today);
+
+        keyClick(Qt.Key_BracketLeft);
+        compare(body.leftShown, false);
+        keyClick(Qt.Key_BracketLeft);
+        compare(body.leftShown, true);
+        keyClick(Qt.Key_BracketRight);
+        compare(body.rightShown, false);
+        compare(Calendar.undatedShown, false);
+        keyClick(Qt.Key_BracketRight);
+        compare(body.rightShown, true);
+        compare(Calendar.undatedShown, true);
+
+        keyClick(Qt.Key_M, Qt.ShiftModifier);
+        compare(JSON.stringify(lastCallOf("calendar.set_muted").args), JSON.stringify({
+            muted: true
+        }));
+        compare(body.view, "week");
+
+        const chip = chipOf(week, "7:1");
+        chip.button.forceActiveFocus();
+        keyClick(Qt.Key_Space);
+        compare(JSON.stringify(lastCallOf("calendar.set_done").args), JSON.stringify({
+            id: "7:1",
+            done: true
+        }));
+        answer(lastCallOf("calendar.set_done"));
+        chip.button.forceActiveFocus();
+        keyClick(Qt.Key_Backspace);
+        compare(lastCallOf("calendar.delete").args.id, "7:1");
+        answer(lastCallOf("calendar.delete"), {
+            undo: "token"
+        });
+        keyClick(Qt.Key_U);
+        compare(JSON.stringify(lastCallOf("calendar.restore").args), JSON.stringify({
+            undo: "token"
+        }));
+
+        keyClick(Qt.Key_A);
+        compare(body.view, "agenda");
+        keyClick(Qt.Key_W);
+        compare(body.view, "week");
+        keyClick(Qt.Key_M);
+        compare(body.view, "month");
+        verify(body.monthView.grid.activeFocus);
+        compare(body.monthView.activeDay, tc.today);
+        keyClick(Qt.Key_Right);
+        compare(body.monthView.activeDay, "2026-12-04");
+        keyClick(Qt.Key_Home);
+        compare(body.monthView.activeDay, "2026-11-30");
+        keyClick(Qt.Key_End);
+        compare(body.monthView.activeDay, "2026-12-06");
+        keyClick(Qt.Key_Down);
+        compare(body.monthView.activeDay, "2026-12-13");
+
+        keyClick(Qt.Key_W);
+        verify(week.grid.activeFocus);
+        week.show(tc.today, 10);
+        keyClick(Qt.Key_Return);
+        compare(body.card.shown, true);
+        compare(body.card.day, tc.today);
+        compare(body.card.from.minuteOfDay, 10 * 60);
+        keyClick(Qt.Key_Escape);
+        keyClick(Qt.Key_Left);
+        keyClick(Qt.Key_C);
+        compare(body.card.shown, true);
+        compare(body.card.day, "2026-12-02");
+        compare(body.card.from.minuteOfDay, 10 * 60);
+        keyClick(Qt.Key_Escape);
+        keyClick(Qt.Key_A);
+        keyClick(Qt.Key_C);
+        compare(body.view, "week");
+        compare(body.card.day, tc.today);
+        compare(body.card.from.minuteOfDay, 15 * 60);
+        keyClick(Qt.Key_Escape);
+        keyClick(Qt.Key_M);
+        keyClick(Qt.Key_C);
+        compare(body.card.day, tc.today);
+        compare(body.card.allDay, true);
+        keyClick(Qt.Key_Escape);
+        keyClick(Qt.Key_W);
+
+        chipOf(week, "7:1").button.forceActiveFocus();
+        keyClick(Qt.Key_Return);
+        compare(body.eventDialog.shown, true);
+        compare(lastCallOf("calendar.get").args.id, "7:1");
+        keyClick(Qt.Key_Escape);
+        compare(body.eventDialog.shown, false);
+        chipOf(week, "7:1").button.forceActiveFocus();
+        keyClick(Qt.Key_E);
+        compare(body.eventDialog.shown, true);
+        answer(lastCallOf("calendar.get"), {
+            id: "7:1",
+            event: "7",
+            source: "local",
+            feed: null,
+            title: "Invented errand",
+            location: "",
+            notes: "",
+            start_at: own.start_at,
+            end_at: own.end_at,
+            all_day: false,
+            tz: null,
+            rrule: null,
+            repeats_text: null,
+            reminders: [10],
+            done_at: null,
+            editable: true
+        });
+        compare(body.eventDialog.mode, "edit");
+        keyClick(Qt.Key_Escape);
+        compare(body.eventDialog.shown, false);
+
+        week.grid.forceActiveFocus();
+        keyClick(Qt.Key_G);
+        compare(body.datePicker.shown, true);
+        body.datePicker.typed.text = "17/12/2026";
+        body.datePicker.setDate();
+        compare(body.datePicker.shown, false);
+        compare(body.day, "2026-12-17");
+        compare(week.activeDay, "2026-12-17");
+        keyClick(Qt.Key_T);
+
+        keyClick(Qt.Key_Escape);
+        compare(GlobalStates.calendarOpen, false);
+    }
+
+    function test_deleteOfARepeatingOwnRowAsksThisOrAll() {
+        const weekly = event("4:1796198400000", "Invented planning", tc.today, 9, 10, {
+            event: "4",
+            repeats: true
+        });
+        const win = open({}, [weekly]);
+        const body = win.body;
+        chipOf(body.weekView, weekly.id).button.forceActiveFocus();
+        keyClick(Qt.Key_Delete);
+        compare(callsOf("calendar.delete").length, 0);
+        compare(body.eventDialog.shown, true);
+        compare(body.eventDialog.mode, "choose");
+        compare(body.eventDialog.choice, "delete");
+        compare(body.eventDialog.row.id, weekly.id);
+    }
+
+    // Cutover 16 Task 6 round 3: the view defects of Task 7's step 3 crops.
+
+    function test_undatedSegmentsKeepTheirOwnHeight() {
+        const undated = [Frames.row({
+                id: "5:0",
+                title: "Invented errand"
+            })];
+        const win = open({}, [], undated);
+        const panel = win.body.undatedPanel;
+        answerLists([], undated);
+        const segments = [];
+        collect(panel, item => item.buttonText !== undefined && item.leftmost !== undefined, segments);
+        compare(segments.map(each => each.buttonText), ["Open 1", "Done 0"]);
+        for (const segment of segments)
+            verify(Math.abs(segment.height - segment.implicitHeight) < 1, segment.buttonText + " is " + segment.height + " tall, its content " + segment.implicitHeight);
+        verify(panel.items.height >= 2 * panel.items.itemAtIndex(0).height, "the list gets the panel's room: " + panel.items.height);
+    }
+
+    function refuseLists() {
+        wait(0);
+        for (const call of callsOf("calendar.list")) {
+            if (call.answered)
+                continue;
+            call.answered = true;
+            refuse(call, "disconnected", "");
+        }
+        settle();
+    }
+
+    function test_viewsClaimNothingPlannedOnlyWithAnAnswer() {
+        Backend.up = false;
+        feedTopic({});
+        const win = createTemporaryObject(windowComponent, tc);
+        GlobalStates.calendarOpen = true;
+        refuseLists();
+        const body = win.body;
+        verify(texts(body).includes("Calendar is not running. Showing what it last sent."), JSON.stringify(texts(body)));
+        for (const key of [Qt.Key_W, Qt.Key_M, Qt.Key_A]) {
+            keyClick(key);
+            refuseLists();
+            const said = texts(body.currentView).filter(text => text.indexOf("othing planned") >= 0);
+            compare(said, [], body.view + " while axon is down");
+        }
+        compare(texts(body.undatedPanel).filter(text => text.indexOf("No undated items") >= 0), [], "the undated panel while axon is down");
+        Backend.up = true;
+        answerLists([]);
+        verify(texts(body.agendaView).includes("Nothing planned in the next 90 days. Press c to add an event."), "an answered empty range is nothing planned");
+        Backend.up = true;
+    }
+
+    function test_loadingLineSitsUnderTheHeader() {
+        // The singleton's data outlives earlier tests: the shell's first start has none.
+        Calendar.topic._hasData = false;
+        Calendar.topic._apply(Frames.frame("starting", null, null));
+        const win = createTemporaryObject(windowComponent, tc);
+        GlobalStates.calendarOpen = true;
+        settle();
+        const body = win.body;
+        compare(body.loading, true);
+        const heading = body.heading.mapToItem(body, 0, 0).y;
+        verify(heading < 40, "the heading starts at " + heading);
+        const found = [];
+        collect(body, item => item.text === "Calendar is starting…" && item.visible, found);
+        compare(found.length, 1);
+        const line = found[0].mapToItem(body, 0, 0).y;
+        verify(line - heading < 80, "the loading line is at " + line + ", the heading at " + heading);
+    }
+
+    function test_refusedFlashIsCopyAroundTheReason() {
+        const row = event("1:1", "Invented gone", tc.today, 15, 16);
+        const win = open({}, [row]);
+        const body = win.body;
+        body.act("tick", row, null);
+        refuse(lastCallOf("calendar.set_done"), "not_found", "no such event");
+        compare(body.flashLine.text, "Could not mark it done: no such event.");
+        body.toggleMuted();
+        refuse(lastCallOf("calendar.set_muted"), "timeout", "");
+        compare(body.flashLine.text, "Could not mute all reminders: axon did not answer.");
+    }
+
+    Component {
+        id: agendaComponent
+        AgendaView {
+            width: 1000
+            height: 600
+            day: "2026-12-05"
+            today: "2026-12-05"
+            now: tc.at("2026-12-05", 15, 45)
+        }
+    }
+
+    // The stale row: a removed entry's delegate stayed drawn over the rows after it (StyledListView's
+    // remove transition without animations).
+    function test_agendaDrawsOnlyItsEntries() {
+        const view = createTemporaryObject(agendaComponent, tc);
+        const own = [event("1", "Invented a", "2026-12-05", 16, 17), event("3", "Invented c", "2026-12-06", 10, 11), event("4", "Invented d", "2026-12-08", 9, 10)];
+        view.total = 3;
+        view.rows = own;
+        wait(50);
+        view.rows = [];
+        view.total = 0;
+        wait(50);
+        const daily = [];
+        for (let index = 0; index < 90; index += 1) {
+            const day = new Date(2026, 11, 5 + index);
+            daily.push(Frames.row({
+                id: "f" + index,
+                title: "Invented nightly",
+                start_at: day.getTime() + 2 * 3600000,
+                end_at: day.getTime() + 3 * 3600000,
+                source: "feed",
+                feed: "work"
+            }));
+        }
+        view.total = 93;
+        view.rows = own.concat(daily).sort((a, b) => a.start_at - b.start_at);
+        wait(100);
+        const ids = view.entries.map(entry => entry.id);
+        const drawn = view.list.contentItem.children.filter(child => child.visible && child.modelData !== undefined).map(child => child.modelData.id);
+        compare(drawn.filter(id => !ids.includes(id)), []);
+    }
+}

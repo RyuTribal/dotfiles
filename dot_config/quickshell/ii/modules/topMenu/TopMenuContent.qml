@@ -30,6 +30,12 @@ Item {
             "page": calendarTab
         },
         {
+            "id": "weather",
+            "icon": "partly_cloudy_day",
+            "label": "Weather",
+            "page": weatherTab
+        },
+        {
             "id": "stats",
             "icon": "monitoring",
             "label": "Stats",
@@ -130,6 +136,10 @@ Item {
         Component {
             id: calendarTab
             CalendarTab {}
+        }
+        Component {
+            id: weatherTab
+            WeatherTab {}
         }
         Component {
             id: statsTab

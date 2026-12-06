@@ -2,26 +2,17 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.topMenu.calendar
 import QtQuick
 import QtQuick.Layouts
 
-// Shared header + 8-card metrics grid, used by both WeatherPopup.qml (the
-// bar's hover popup) and CalendarTab.qml (the top menu's weather pane).
-// Extracted so the two stop duplicating the same layout with only the text
-// color differing between them.
+// The bar's hover popup (WeatherPopup.qml): header and 8-card metrics grid. The top menu's Weather tab
+// lays the same Weather singleton out at its own size (WeatherTab.qml).
 ColumnLayout {
     id: root
     spacing: 5
 
-    // colOnSurfaceVariant for the popup, colOnLayer1 for the top menu tab.
-    property color textColor: Appearance.colors.colOnSurfaceVariant
-    // The bar's hover popup closes as the pointer leaves the bar, so only the calendar pane sets this.
-    property bool relocatable: false
-
     // Header
-    // Its lines wrap at the width it is given (the calendar pane's); unbounded, as in the bar's popup,
-    // each keeps its one line.
+    // Unbounded, as in the bar's popup, each line keeps its one line.
     ColumnLayout {
         id: header
         Layout.fillWidth: true
@@ -36,7 +27,7 @@ ColumnLayout {
                 font.weight: Font.Medium
                 text: "location_on"
                 iconSize: Appearance.font.pixelSize.large
-                color: root.textColor
+                color: Appearance.colors.colOnSurfaceVariant
             }
 
             StyledText {
@@ -45,22 +36,7 @@ ColumnLayout {
                     weight: Font.Medium
                     pixelSize: Appearance.font.pixelSize.normal
                 }
-                color: root.textColor
-            }
-
-            CalendarHeaderButton {
-                objectName: "relocateButton" // the tests find the items by these names
-                forceCircle: true
-                visible: root.relocatable && Weather.canRelocate
-                enabled: !Weather.relocating
-                tooltipText: Translation.tr("Find my location again")
-                onClicked: Weather.relocate()
-                contentItem: MaterialSymbol {
-                    text: "my_location"
-                    iconSize: Appearance.font.pixelSize.larger
-                    horizontalAlignment: Text.AlignHCenter
-                    color: root.textColor
-                }
+                color: Appearance.colors.colOnSurfaceVariant
             }
         }
         StyledText {
@@ -70,7 +46,7 @@ ColumnLayout {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             font.pixelSize: Appearance.font.pixelSize.smaller
-            color: root.textColor
+            color: Appearance.colors.colOnSurfaceVariant
             text: Weather.data.temp + " • " + Translation.tr("Feels like %1").arg(Weather.data.tempFeelsLike)
         }
         StyledText {

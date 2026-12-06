@@ -643,15 +643,17 @@ EOF
 # tst_weather_service.qml and tst_weather_views.qml run over their own import root, as the tray's do.
 # The service test makes its own instances of services/Weather.qml as WeatherService, a copy without
 # its `pragma Singleton` line; the views read the real Weather singleton. Both are fed `weather`
-# frames through the stand-in Backend. The views are the real weather views, CalendarHeaderButton
-# over the real RippleButton and StyledToolTip, BarGroup, CalendarTab, and BarConfig with the real
-# FollowedWrites and AxonConfig. Appearance and Config are fakes/weather's, and so are the settings
-# page's frame, StyledText and the CalendarList beside the weather pane; MaterialSymbol, ConfigSwitch,
-# ConfigSelectionArray and StyledPopup are the stand-ins of the other suites.
+# frames through the stand-in Backend. The views are the real weather views, the real WeatherTab over
+# the real RippleButton, StyledToolTip, StyledIndeterminateProgressBar and the calendar's StatusLine,
+# BarGroup, and BarConfig with the real FollowedWrites and AxonConfig. Appearance and Config are
+# fakes/weather's, and so are the settings page's frame and StyledText; MaterialSymbol, ConfigSwitch,
+# ConfigSelectionArray and StyledPopup are the stand-ins of the other suites. tst_top_menu.qml loads
+# the real TopMenuContent.qml beside WeatherTab, with fakes/topmenu's Media, Calendar and Stats tabs
+# and strip.
 weather_root="$imports/weather"
 mkdir -p "$weather_root/Quickshell" "$weather_root/qs/modules/common/functions" "$weather_root/qs/modules/common/widgets" \
-    "$weather_root/qs/modules/bar/weather" "$weather_root/qs/modules/topMenu/calendar" "$weather_root/qs/modules/settings" \
-    "$weather_root/qs/services"
+    "$weather_root/qs/modules/bar/weather" "$weather_root/qs/modules/topMenu" "$weather_root/qs/modules/calendar" \
+    "$weather_root/qs/modules/settings" "$weather_root/qs/services"
 cp "$here/fakes/Quickshell/Singleton.qml" "$weather_root/Quickshell/"
 printf 'module Quickshell\nSingleton 1.0 Singleton.qml\n' > "$weather_root/Quickshell/qmldir"
 cp "$here/fakes/qs/GlobalStates.qml" "$here/fakes/Translation.qml" "$weather_root/qs/"
@@ -671,13 +673,16 @@ cat > "$weather_root/qs/modules/common/functions/qmldir" <<'EOF'
 module qs.modules.common.functions
 singleton ColorUtils 1.0 ColorUtils.qml
 EOF
-cp "$widgets/RippleButton.qml" "$widgets/StyledToolTip.qml" "$here/fakes/spinbox/MaterialSymbol.qml" \
-    "$here/fakes/weather/StyledText.qml" "$here/fakes/knobs/ConfigSwitch.qml" \
-    "$here/fakes/knobs/ConfigSelectionArray.qml" "$here"/fakes/weather/settings/*.qml "$weather_root/qs/modules/common/widgets/"
+cp "$widgets/RippleButton.qml" "$widgets/StyledToolTip.qml" "$widgets/StyledIndeterminateProgressBar.qml" \
+    "$here/fakes/spinbox/MaterialSymbol.qml" "$here/fakes/weather/StyledText.qml" "$here/fakes/knobs/ConfigSwitch.qml" \
+    "$here/fakes/knobs/ConfigSelectionArray.qml" "$here"/fakes/weather/settings/*.qml "$here/fakes/topmenu/PrimaryTabBar.qml" \
+    "$weather_root/qs/modules/common/widgets/"
 cat > "$weather_root/qs/modules/common/widgets/qmldir" <<'EOF'
 module qs.modules.common.widgets
 RippleButton 1.0 RippleButton.qml
 StyledToolTip 1.0 StyledToolTip.qml
+StyledIndeterminateProgressBar 1.0 StyledIndeterminateProgressBar.qml
+PrimaryTabBar 1.0 PrimaryTabBar.qml
 MaterialSymbol 1.0 MaterialSymbol.qml
 StyledText 1.0 StyledText.qml
 ConfigSwitch 1.0 ConfigSwitch.qml
@@ -704,15 +709,19 @@ WeatherCard 1.0 WeatherCard.qml
 WeatherContent 1.0 WeatherContent.qml
 WeatherPopup 1.0 WeatherPopup.qml
 EOF
-cp "$here/../../modules/topMenu/CalendarTab.qml" "$weather_root/qs/modules/topMenu/"
-printf 'module qs.modules.topMenu\nCalendarTab 1.0 CalendarTab.qml\n' > "$weather_root/qs/modules/topMenu/qmldir"
-cp "$here/../../modules/topMenu/calendar/CalendarHeaderButton.qml" "$here/fakes/weather/CalendarList.qml" \
-    "$weather_root/qs/modules/topMenu/calendar/"
-cat > "$weather_root/qs/modules/topMenu/calendar/qmldir" <<'EOF'
-module qs.modules.topMenu.calendar
-CalendarHeaderButton 1.0 CalendarHeaderButton.qml
-CalendarList 1.0 CalendarList.qml
+cp "$here/../../modules/topMenu/WeatherTab.qml" "$here/../../modules/topMenu/TopMenuContent.qml" \
+    "$here/fakes/topmenu/MediaTab.qml" "$here/fakes/topmenu/CalendarTab.qml" "$here/fakes/topmenu/StatsTab.qml" \
+    "$weather_root/qs/modules/topMenu/"
+cat > "$weather_root/qs/modules/topMenu/qmldir" <<'EOF'
+module qs.modules.topMenu
+TopMenuContent 1.0 TopMenuContent.qml
+MediaTab 1.0 MediaTab.qml
+CalendarTab 1.0 CalendarTab.qml
+WeatherTab 1.0 WeatherTab.qml
+StatsTab 1.0 StatsTab.qml
 EOF
+cp "$here/../../modules/calendar/StatusLine.qml" "$weather_root/qs/modules/calendar/"
+printf 'module qs.modules.calendar\nStatusLine 1.0 StatusLine.qml\n' > "$weather_root/qs/modules/calendar/qmldir"
 cp "$here/../../modules/settings/BarConfig.qml" "$here/../../modules/settings/FollowedWrites.qml" \
     "$weather_root/qs/modules/settings/"
 printf 'module qs.modules.settings\nBarConfig 1.0 BarConfig.qml\nFollowedWrites 1.0 FollowedWrites.qml\n' \
@@ -1127,6 +1136,8 @@ QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$weather_root"
     -input "$here/tst_weather_service.qml" || status=1
 QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$weather_root" \
     -input "$here/tst_weather_views.qml" || status=1
+QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$weather_root" \
+    -input "$here/tst_top_menu.qml" || status=1
 QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$clipboard_root" \
     -input "$here/tst_clipboard_views.qml" || status=1
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$clipboard_root" \

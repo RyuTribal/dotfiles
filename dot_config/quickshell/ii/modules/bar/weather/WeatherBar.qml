@@ -14,9 +14,9 @@ MouseArea {
     implicitHeight: Appearance.sizes.barHeight
     hoverEnabled: true
 
-    // Jump to the Calendar tab, same as the other clickable bar widgets.
+    // Jump to the Weather tab, same as the other clickable bar widgets.
     onClicked: {
-        GlobalStates.topMenuTab = "calendar";
+        GlobalStates.topMenuTab = "weather";
         GlobalStates.topMenuOpen = true;
     }
 

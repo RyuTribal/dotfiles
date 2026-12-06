@@ -15,13 +15,16 @@ Rectangle {
     property alias title: title.text
     property alias value: value.text
     property alias symbol: symbol.text
+    // The Weather tab's tile: label over a larger value, both from the start edge.
+    property bool large: false
 
     ColumnLayout {
         id: columnLayout
         anchors.fill: parent
-        spacing: -10
+        anchors.margins: root.large ? 14 : 0
+        spacing: root.large ? 2 : -10
         RowLayout {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.alignment: root.large ? Qt.AlignLeft : Qt.AlignHCenter
             MaterialSymbol {
                 id: symbol
                 fill: 0
@@ -36,8 +39,9 @@ Rectangle {
         }
         StyledText {
             id: value
-            Layout.alignment: Qt.AlignHCenter
-            font.pixelSize: Appearance.font.pixelSize.small
+            Layout.alignment: root.large ? Qt.AlignLeft : Qt.AlignHCenter
+            font.pixelSize: root.large ? Appearance.font.pixelSize.huge : Appearance.font.pixelSize.small
+            font.weight: root.large ? Font.Medium : Font.Normal
             color: Appearance.colors.colOnSurfaceVariant
         }
     }

@@ -78,3 +78,35 @@ function statusLine(status, errorCode, errorMessage, hasData, knownAt, up, zoneT
 function relocateErrorText(error, tr) {
     return tr("Location not updated: %1").arg(error.message);
 }
+
+// The daylight bar (layout.md "weather"): where `now` falls between today's sunrise and sunset, 0 to 1,
+// and the bar's one reading. null while either time is unknown.
+function daylight(sun, now, clock, tr) {
+    if (sun === null || sun === undefined || sun.sunrise_at === null || sun.sunset_at === null)
+        return null;
+    const left = ms => [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60];
+    if (now < sun.sunrise_at)
+        return {
+            at: 0,
+            text: tr("Sun rises in %1 h %2 min").arg(left(sun.sunrise_at - now)[0]).arg(left(sun.sunrise_at - now)[1])
+        };
+    if (now < sun.sunset_at)
+        return {
+            at: (now - sun.sunrise_at) / (sun.sunset_at - sun.sunrise_at),
+            text: tr("Sun sets in %1 h %2 min").arg(left(sun.sunset_at - now)[0]).arg(left(sun.sunset_at - now)[1])
+        };
+    return {
+        at: 1,
+        text: tr("Sun rose at %1 and set at %2").arg(clock(sun.sunrise_at)).arg(clock(sun.sunset_at))
+    };
+}
+
+// The kind of the status line over the last values: a value that is only old warns, a missing
+// location informs, anything else is an error.
+function statusKind(status, errorCode, hasData, up) {
+    if (hasData && !up)
+        return "warn";
+    if (errorCode === "not_configured")
+        return "info";
+    return status === "stale" || status === "offline" ? "warn" : "error";
+}

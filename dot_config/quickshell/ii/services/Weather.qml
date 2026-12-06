@@ -8,7 +8,7 @@ import QtQuick
 import Quickshell
 
 /**
- * The weather in the bar and the calendar pane, a thin client of axon's `weather` topic (section
+ * The weather in the bar and the top menu's Weather tab, a thin client of axon's `weather` topic (section
  * 32): axon finds the place, fetches the forecast and keeps it current, and this words it for the
  * views.
  */
@@ -27,6 +27,9 @@ Singleton {
     readonly property var knownAt: topic.hasData ? topic.knownAt : null
     readonly property bool fresh: topic.status === "ok" && Backend.up
     readonly property string statusLine: WeatherText.statusLine(topic.status, topic.errorCode, topic.errorMessage, topic.hasData, knownAt, Backend.up, ms => WeatherText.clockText(ms, _timeFormat), Translation.tr)
+    readonly property string statusKind: WeatherText.statusKind(topic.status, topic.errorCode, topic.hasData, Backend.up)
+    readonly property bool loading: !topic.hasData && Backend.up && (topic.status === "waiting" || topic.status === "starting")
+    readonly property var daylight: WeatherText.daylight(_data?.sun ?? null, Backend.now, ms => WeatherText.clockText(ms, _timeFormat), Translation.tr)
     readonly property bool placeFromOpenStreetMap: _source === "geoclue" || _source === "cached"
 
     readonly property bool canRelocate: {

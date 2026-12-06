@@ -55,7 +55,7 @@ Item {
     // way StatsTab gates its polling: root.SwipeView.isCurrentItem AND
     // GlobalStates.topMenuOpen, so it is not wanted while the menu is closed
     // OR while Media sits off to the side of a SwipeView showing
-    // Calendar/Stats (SwipeView keeps every page instantiated and
+    // Calendar/Weather/Stats (SwipeView keeps every page instantiated and
     // does not clear a non-current page's `visible`). The bars clear when it
     // stops being wanted.
     BackendTopic {

@@ -9,10 +9,10 @@ import qs.modules.topMenu
 import qs.services
 
 // The real weather views over the real services/Weather.qml singleton, fed `weather` snapshots
-// through the stand-in Backend: the bar's icon and temperature, the popup and calendar pane's
-// WeatherContent, the pane's relocate button, BarContent's weather group and BarConfig's weather
-// switch, which writes axon's `weather.enabled` through the real AxonConfig. Run it through
-// backend_tests.sh.
+// through the stand-in Backend: the bar's icon and temperature, the popup's WeatherContent, the top
+// menu's Weather tab in each state layout.md "weather" lists, BarContent's weather group and
+// BarConfig's weather switch, which writes axon's `weather.enabled` through the real AxonConfig. Run
+// it through backend_tests.sh.
 TestCase {
     id: tc
     name: "WeatherViews"
@@ -43,20 +43,12 @@ TestCase {
         }
     }
 
+    // The Weather tab at the size the top menu gives a tab (layout.md "Frame": about 826 by 434).
     Component {
-        id: calendarComponent
-        CalendarTab {
-            width: 700
-            height: 400
-        }
-    }
-
-    // The top menu's tab as TopMenu.qml draws it: 860 px wide, less the case harness's 12 px margins.
-    Component {
-        id: menuTabComponent
-        CalendarTab {
-            width: 836
-            height: 456
+        id: weatherTabComponent
+        WeatherTab {
+            width: 826
+            height: 434
         }
     }
 
@@ -200,12 +192,30 @@ TestCase {
         return Backend.calls.filter(call => call.method === "config.set");
     }
 
-    // The WeatherContent of the calendar pane, the one place its relocate button can be clicked.
-    function pane() {
-        const tab = createTemporaryObject(calendarComponent, tc);
-        const panes = descendants(tab).filter(child => typeName(child) === "WeatherContent");
-        compare(panes.length, 1);
-        return panes[0];
+    function tab() {
+        const made = createTemporaryObject(weatherTabComponent, tc);
+        verify(made !== null);
+        waitForItemPolished(made);
+        return made;
+    }
+
+    // An item is on screen when it and every parent up to the tab are visible.
+    function onScreen(item, root) {
+        for (let at = item; at && at !== root; at = at.parent) {
+            if (!at.visible)
+                return false;
+        }
+        return true;
+    }
+
+    function shownTexts(root) {
+        return descendants(root).filter(child => typeof child.text === "string" && child.text !== "" && onScreen(child, root)).map(child => child.text);
+    }
+
+    // The singleton keeps its data across frames; a tab state without data starts from none.
+    function forgetData() {
+        Weather.topic._hasData = false;
+        Weather._data = null;
     }
 
     function runningData() {
@@ -344,10 +354,10 @@ TestCase {
         compare(Backend.calls.length, 0);
     }
 
-    function test_barClickOpensCalendarTab() {
+    function test_barClickOpensWeatherTab() {
         const bar = createTemporaryObject(barComponent, tc);
         mouseClick(bar, 5, 5);
-        compare(GlobalStates.topMenuTab, "calendar");
+        compare(GlobalStates.topMenuTab, "weather");
         compare(GlobalStates.topMenuOpen, true);
     }
 
@@ -359,11 +369,9 @@ TestCase {
     }
 
     function test_relocateButtonVisibleBusyAndCalls() {
-        const content = pane();
+        const content = tab();
         const button = named(content, "relocateButton");
-        compare(typeName(button), "CalendarHeaderButton");
-        compare(button.forceCircle, true);
-        compare(button.tooltipText, "Find my location again");
+        compare(button.Accessible.name, "Find my location again");
         compare(button.contentItem.text, "my_location");
         compare(button.visible, true);
         compare(button.enabled, true);
@@ -384,7 +392,7 @@ TestCase {
     }
 
     function test_relocateButtonHiddenForConfigPlace() {
-        const content = pane();
+        const content = tab();
         const button = named(content, "relocateButton");
         weatherFrame("ok", exampleData("config"));
         compare(button.visible, false);
@@ -400,7 +408,7 @@ TestCase {
     }
 
     function test_relocateButtonNotBusyWhenTheEngineFails() {
-        const button = named(pane(), "relocateButton");
+        const button = named(tab(), "relocateButton");
         weatherFrame("ok", runningData());
         compare(button.enabled, false);
         weatherFrame("failed", null, {
@@ -411,7 +419,7 @@ TestCase {
     }
 
     function test_relocateButtonNotBusyWhenAxonIsDown() {
-        const button = named(pane(), "relocateButton");
+        const button = named(tab(), "relocateButton");
         weatherFrame("ok", runningData());
         compare(button.enabled, false);
         Backend.downSince = tc.observedAt + 2 * 60 * 1000;
@@ -419,8 +427,8 @@ TestCase {
         compare(button.enabled, true);
     }
 
-    function test_relocateErrorUnderTheHeader() {
-        const content = pane();
+    function test_relocateErrorIsAnErrorLine() {
+        const content = tab();
         const error = named(content, "relocateError");
         compare(error.visible, false);
         mouseClick(named(content, "relocateButton"));
@@ -432,6 +440,7 @@ TestCase {
             }
         });
         compare(error.visible, true);
+        compare(error.kind, "error");
         compare(error.text, "Location not updated: GeoClue2 is not available");
         compare(named(content, "relocateButton").enabled, true);
     }
@@ -487,52 +496,122 @@ TestCase {
         verify(!footer.text.includes("OpenStreetMap"));
     }
 
-    function test_weatherPaneUnchanged() {
-        const tab = createTemporaryObject(calendarComponent, tc);
-        compare(tab.children.length, 2);
-        const calendarPane = tab.children[0];
-        const weatherPane = tab.children[1];
-        compare(calendarPane.children.map(typeName), ["CalendarList"]);
-        compare(calendarPane.Layout.horizontalStretchFactor, 3);
-        compare(weatherPane.Layout.horizontalStretchFactor, 2);
-        compare(weatherPane.color, Appearance.colors.colLayer1);
-        compare(weatherPane.radius, Appearance.rounding.normal);
-        compare(weatherPane.clip, true);
-        compare(weatherPane.children.map(typeName), ["WeatherContent"]);
-        const content = weatherPane.children[0];
-        compare(content.textColor, Appearance.colors.colOnLayer1);
-        compare(content.relocatable, true);
-        verify(Math.abs(content.x + content.width / 2 - weatherPane.width / 2) < 1, "centred across");
-        verify(Math.abs(content.y + content.height / 2 - weatherPane.height / 2) < 1, "centred down");
-        verify(texts(content).includes("Stockholm"));
+    // Default (layout.md "weather"): the place, the reading, the daylight bar, the six tiles and the
+    // credit; no status line.
+    function test_tabDefaultShowsTheReadingTilesAndDaylight() {
+        Backend.now = 1792941720000 - 71 * 60000;
+        const made = tab();
+        const shown = shownTexts(made);
+        for (const text of ["Stockholm", "10°C", "Feels like 8°C", "Daylight", "Sunrise " + clock(1792909440000), "Sunset " + clock(1792941720000), "Sun sets in 1 h 11 min", "Conditions", "Wind", "(SW) 15 km/h", "Precipitation", "0.0 mm", "Humidity", "81%", "UV Index", "1", "Visibility", "24 km", "Pressure", "1012 hPa", "Weather data by Open-Meteo.com · © OpenStreetMap contributors"])
+            verify(shown.includes(text), text + " is not shown: " + JSON.stringify(shown));
+        for (const text of ["Sunrise", "Sunset"])
+            verify(!shown.includes(text), "a tile still holds " + text);
+        compare(named(made, "statusLine").visible, false);
+        compare(named(made, "loading").visible, false);
+        compare(named(made, "now").visible, true);
     }
 
-    // The weather pane's every line lies inside it, the engine's long failure line included (Task 7's
-    // step 3 crops: "Feels like" and the status line cut at the pane's left edge).
-    function test_weatherPaneHoldsItsContentWithALongStatusLine() {
+    function test_tabStaleWarnsOverTheLastValues() {
         weatherFrame("stale", exampleData("geoclue"), {
-            code: "internal",
-            message: "Weather engine failed: 5 failures in 60 s; last: internal: No such file or directory (os error 2)"
+            code: "fetch_failed",
+            message: "the forecast server did not answer"
         });
-        const tab = createTemporaryObject(menuTabComponent, tc);
-        const weatherPane = tab.children[1];
-        waitForItemPolished(tab);
-        const statusLine = named(weatherPane, "statusLine");
-        compare(statusLine.visible, true);
-        for (const find of [() => named(weatherPane, "statusLine"), () => named(weatherPane, "attribution"), () => textItem(weatherPane, "Stockholm"), () => named(weatherPane, "temp")]) {
-            const item = find();
-            const left = item.mapToItem(weatherPane, 0, 0).x;
-            const right = item.mapToItem(weatherPane, item.width, 0).x;
-            verify(left >= 0 && right <= weatherPane.width + 0.5, (item.text ?? "") + " spans " + left + " to " + right + " in a pane " + weatherPane.width + " wide");
-            verify(item.contentWidth <= item.width + 0.5, (item.text ?? "") + " is " + item.contentWidth + " wide in " + item.width);
-        }
+        const made = tab();
+        const line = named(made, "statusLine");
+        compare(line.visible, true);
+        compare(line.kind, "warn");
+        compare(line.text, "As of 10:55: the forecast server did not answer");
+        verify(shownTexts(made).includes("10°C"));
     }
 
-    function test_calendarPaneSharesTheContent() {
-        const content = pane();
-        verify(texts(content).includes("Stockholm"));
-        const button = named(content, "relocateButton");
-        compare(typeName(button), "CalendarHeaderButton");
-        compare(button.visible, true);
+    function test_tabAxonDownWarnsOverTheLastValues() {
+        const made = tab();
+        Backend.downSince = tc.observedAt + 2 * 60 * 1000;
+        Backend.up = false;
+        const line = named(made, "statusLine");
+        compare(line.visible, true);
+        compare(line.kind, "warn");
+        compare(line.text, "axon is not running, as of 10:57");
+        verify(shownTexts(made).includes("10°C"));
+    }
+
+    function test_tabNoLocationAsksForOneWithEveryValueUnknown() {
+        forgetData();
+        weatherFrame("unconfigured", null, {
+            code: "not_configured",
+            message: "no location"
+        });
+        const made = tab();
+        const line = named(made, "statusLine");
+        compare(line.visible, true);
+        compare(line.kind, "info");
+        compare(line.text, "Set a location");
+        compare(named(made, "temp").text, "--");
+        compare(named(made, "feelsLike").text, "Feels like --");
+        compare(named(made, "relocateButton").visible, true);
+        compare(named(made, "relocateButton").enabled, true);
+        compare(named(made, "daylightText").text, "");
+    }
+
+    function test_tabRelocatingDimsTheButtonAndSaysSo() {
+        const made = tab();
+        compare(named(made, "relocating").visible, false);
+        weatherFrame("ok", runningData());
+        compare(named(made, "relocateButton").enabled, false);
+        compare(named(made, "relocating").visible, true);
+        compare(named(made, "relocating").text, "Finding your location…");
+    }
+
+    function test_tabOffShowsOnlyItsLine() {
+        weatherFrame("unconfigured", null, {
+            code: "disabled",
+            message: "weather is off"
+        });
+        const made = tab();
+        const line = named(made, "statusLine");
+        compare(line.visible, true);
+        compare(line.kind, "info");
+        compare(line.text, "Weather is off. Turn it on in the axon settings.");
+        compare(named(made, "now").visible, false);
+        compare(named(made, "conditions").visible, false);
+        compare(named(made, "attribution").visible, false);
+        compare(named(made, "relocateError").visible, false);
+    }
+
+    function test_tabLoadingShowsOnlyTheProgressLine() {
+        forgetData();
+        weatherFrame("starting", null);
+        const made = tab();
+        compare(named(made, "loading").visible, true);
+        verify(shownTexts(made).includes("Loading"));
+        compare(named(made, "statusLine").visible, false);
+        compare(named(made, "now").visible, false);
+        compare(named(made, "conditions").visible, false);
+    }
+
+    // Nothing scrolls (layout.md "Frame"): with the status line and the relocate error both shown, every
+    // shown text lies inside the tab and keeps its words.
+    function test_tabHoldsEveryLineInItsFrame() {
+        const failed = exampleData("geoclue");
+        failed.relocate = {
+            state: "failed",
+            started_at: null,
+            error: {
+                code: "unavailable",
+                message: "no location fix within 30 s"
+            }
+        };
+        weatherFrame("stale", failed, {
+            code: "fetch_failed",
+            message: "the forecast server did not answer"
+        });
+        const made = tab();
+        compare(named(made, "relocateError").visible, true);
+        for (const item of descendants(made).filter(child => typeof child.text === "string" && child.text !== "" && onScreen(child, made))) {
+            const corner = item.mapToItem(made, 0, 0);
+            const far = item.mapToItem(made, item.width, item.height);
+            verify(corner.x >= -0.5 && corner.y >= -0.5 && far.x <= made.width + 0.5 && far.y <= made.height + 0.5, item.text + " lies at " + corner + " to " + far);
+            verify(!item.truncated, item.text + " is cut");
+        }
     }
 }

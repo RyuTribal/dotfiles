@@ -13,6 +13,5 @@ StyledPopup {
     WeatherContent {
         id: weatherContent
         anchors.centerIn: parent
-        textColor: Appearance.colors.colOnSurfaceVariant
     }
 }

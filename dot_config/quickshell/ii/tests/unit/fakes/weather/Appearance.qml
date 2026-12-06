@@ -3,7 +3,7 @@ pragma Singleton
 import QtQuick
 
 // Stands in for modules/common/Appearance.qml in tst_weather_views.qml: the keys the weather views,
-// CalendarHeaderButton, RippleButton, StyledToolTip, BarGroup and CalendarTab read.
+// WeatherTab, the calendar's StatusLine, RippleButton, StyledToolTip, BarGroup and TopMenuContent read.
 QtObject {
     property QtObject colors: QtObject {
         property color colError: "#b00020"
@@ -18,6 +18,9 @@ QtObject {
         property color colOnTooltip: "#ffffff"
         property color colTooltip: "#333333"
         property color colPrimary: "#65558f"
+        property color colPrimaryContainer: "#e8def8"
+        property color colOnPrimaryContainer: "#1d192b"
+        property color colSecondaryContainer: "#e8def8"
         property color colPrimaryHover: "#77699c"
         property color colPrimaryActive: "#d6cee2"
         property color colSubtext: "#777777"
@@ -31,6 +34,7 @@ QtObject {
             property real normal: 16
             property real large: 17
             property real larger: 19
+            property real huge: 22
         }
     }
     property QtObject rounding: QtObject {

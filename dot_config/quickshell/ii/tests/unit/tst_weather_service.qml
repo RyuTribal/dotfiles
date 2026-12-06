@@ -494,4 +494,71 @@ TestCase {
         compare(service.fresh, false);
         compare(service.data.temp, "10°C");
     }
+
+    // The Weather tab's daylight bar (copy.md "Daylight"): before sunrise, between, and after sunset.
+    // The sun times are section 32's example; now moves around them.
+    function test_daylightBeforeBetweenAndAfter() {
+        const service = make();
+        frame(service, "ok", metricData());
+        const sunrise = 1792909440000;
+        const sunset = 1792941720000;
+        Backend.now = sunrise - 30 * 60000;
+        compare(service.daylight.at, 0);
+        compare(service.daylight.text, "Sun rises in 0 h 30 min");
+        Backend.now = sunset - 71 * 60000;
+        compare(service.daylight.at, (Backend.now - sunrise) / (sunset - sunrise));
+        compare(service.daylight.text, "Sun sets in 1 h 11 min");
+        Backend.now = sunset + 60000;
+        compare(service.daylight.at, 1);
+        compare(service.daylight.text, "Sun rose at " + clock(sunrise) + " and set at " + clock(sunset));
+    }
+
+    function test_daylightNullWithoutSunTimes() {
+        const service = make();
+        compare(service.daylight, null);
+        const noSun = metricData();
+        noSun.sun = {
+            sunrise_at: null,
+            sunset_at: 1792941720000
+        };
+        frame(service, "ok", noSun);
+        compare(service.daylight, null);
+    }
+
+    // The status line's kind per state of the Weather tab (layout.md "weather" States).
+    function test_statusKindPerState() {
+        const service = make();
+        frame(service, "stale", metricData(), {
+            code: "fetch_failed",
+            message: "the forecast server did not answer"
+        });
+        compare(service.statusKind, "warn");
+        frame(service, "offline", metricData());
+        compare(service.statusKind, "warn");
+        frame(service, "error", metricData(), {
+            code: "internal",
+            message: "bad reply"
+        });
+        compare(service.statusKind, "error");
+        frame(service, "ok", metricData());
+        Backend.up = false;
+        compare(service.statusKind, "warn");
+        Backend.up = true;
+        frame(service, "unconfigured", null, {
+            code: "not_configured",
+            message: "no location"
+        });
+        compare(service.statusKind, "info");
+    }
+
+    function test_loadingOnlyBeforeTheFirstData() {
+        const service = make();
+        compare(service.loading, true);
+        frame(service, "starting", null);
+        compare(service.loading, true);
+        frame(service, "ok", metricData());
+        compare(service.loading, false);
+        frame(service, "starting", metricData());
+        compare(service.loading, false);
+    }
 }

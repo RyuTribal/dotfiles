@@ -20,7 +20,7 @@ Singleton {
     property bool superReleaseMightTrigger: true
     property bool topMenuOpen: false
     // One-shot tab-jump target for the top menu: set to a tab id ("media",
-    // "calendar", "stats") to have TopMenuContent.qml switch to it,
+    // "calendar", "weather", "stats") to have TopMenuContent.qml switch to it,
     // then reset to "" immediately after being consumed. See TopMenu.qml's
     // IpcHandler.openTab and TopMenuContent.qml's Connections.
     property string topMenuTab: ""

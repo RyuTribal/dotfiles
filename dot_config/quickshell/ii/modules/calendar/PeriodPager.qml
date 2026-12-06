@@ -97,7 +97,9 @@ SwipeView {
             moveItem(2, 0);
         else if (currentIndex === 2)
             moveItem(0, 2);
-        (contentItem as ListView).positionViewAtIndex(currentIndex, ListView.Beginning);
+        // Not sized yet, as a view that has just come into view: the view stands on its page once laid out.
+        if (width > 0)
+            (contentItem as ListView).positionViewAtIndex(currentIndex, ListView.Beginning);
         const days = ["", "", ""];
         for (let at = 0; at < 3; at++) {
             const page = (itemAt(at) as PeriodPage).index;
@@ -111,8 +113,14 @@ SwipeView {
     interactive: false
     clip: true
 
+    // Out of view, the pages wait to follow the shown day until they show again, so they never rebuild
+    // under another view's turn.
     onShownDayChanged: {
-        if (!_changing && _phase === "" && count === 3)
+        if (!_changing && _phase === "" && count === 3 && visible)
+            _arrange();
+    }
+    onVisibleChanged: {
+        if (visible && _phase === "" && count === 3 && !same((currentItem as PeriodPage).day, shownDay))
             _arrange();
     }
     // The pages are all empty at first: the middle one shows the period.

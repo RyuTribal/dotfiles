@@ -615,6 +615,27 @@ TestCase {
         compare(samples[samples.length - 1][1], from + 48, "an hour on once the week stands");
     }
 
+    // The views out of sight build nothing under the shown view's turns: each follows the day once it
+    // shows again, its period at rest in its place.
+    function test_viewsOutOfSightWaitForTheirTurn() {
+        const rows = [event("1:1", "Invented review", "2027-01-07", 15, 16)];
+        const body = viewOf("week", rows);
+        const before = new Set(all(body.monthView).concat(all(body.agendaView)));
+        for (const day of ["2026-12-10", "2026-12-17", "2026-12-24", "2026-12-31", "2027-01-07"]) {
+            body.page(1);
+            frames(() => offset(pageAt(body, day), body));
+        }
+        compare(all(body.monthView).concat(all(body.agendaView)).filter(item => !before.has(item)).length, 0, "items made out of sight");
+        keyClick(Qt.Key_A);
+        answerLists(rows);
+        compare(offset(pageAt(body, "2027-01-07"), body), 0, "the agenda from the 7th stands in its place");
+        verify(rowItemOf(pageAt(body, "2027-01-07"), "1:1") !== null, "with its row");
+        keyClick(Qt.Key_M);
+        answerLists(rows);
+        compare(body.heading.text, "January 2027");
+        compare(offset(pageAt(body, "2027-01-07"), body), 0, "and January stands in its place");
+    }
+
     // The view's pages are asked for while it shows, the shown period and those either side, and a turn
     // asks only for the period that comes next to the new one; none while the window is closed.
     function test_pagesAreAskedAheadOnlyWhileShown_data() {

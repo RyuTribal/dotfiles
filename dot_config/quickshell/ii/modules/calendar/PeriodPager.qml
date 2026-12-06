@@ -135,12 +135,21 @@ SwipeView {
         }
     }
 
+    // A wait asks for each frame it counts: its phase changes nothing on screen, so a window with nothing
+    // else to draw would show no frame, and the pages would wait for the next thing drawn.
+    on_PhaseChanged: {
+        if (_phase === "starting" || _phase === "landed")
+            Window.window?.update();
+    }
+
     Connections {
         target: root.Window.window
         enabled: root._phase === "starting" || root._phase === "landed"
         function onFrameSwapped() {
-            if (++root._swaps < 2)
+            if (++root._swaps < 2) {
+                root.Window.window.update();
                 return;
+            }
             if (root._phase === "starting") {
                 root.currentIndex += root._side;
                 root._phase = "sliding";

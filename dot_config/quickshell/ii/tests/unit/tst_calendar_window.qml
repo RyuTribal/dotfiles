@@ -470,6 +470,9 @@ TestCase {
         for (const [at, leaving] of next)
             verify(Math.abs(at - leaving - width) < 0.01, "the shown one leaves a page ahead of it: " + at + ", " + leaving);
         compare(next[next.length - 1][0], 0, "it lands in its place");
+        // With nothing else to draw, the pages stand and the far one takes the period after next.
+        tryVerify(() => !pagerOf(body).turning, 500, "the pages stand once the slide has landed");
+        verify(pagerOf(body).pageDays.some(day => pagerOf(body).same(day, data.nextAgain)), "the page beside holds the period after next: " + JSON.stringify(pagerOf(body).pageDays));
         answerLists(rows);
         body.page(1);
         const again = pageAt(body, data.nextAgain);

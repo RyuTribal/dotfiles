@@ -82,11 +82,23 @@ FocusScope {
         case "week":
             return Translation.tr("Week %1").arg(CalendarText.weekNumber(day));
         case "month":
-            return CalendarText.fill(Translation.tr("%1 %2"), [Translation.tr(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][Number(day.slice(5, 7)) - 1]), day.slice(0, 4)]);
+            return monthTitle(Number(day.slice(5, 7)) - 1, day.slice(0, 4));
         case "agenda":
             return Translation.tr("Agenda");
         }
         return "";
+    }
+
+    // The widest month title the year of `day` can show, in `font` (the heading's, which titleMetrics
+    // measures in): below that the title slot takes a line of its own.
+    function _titleWidth(font, day) {
+        return Math.ceil(Math.max(...Array.from({
+            length: 12
+        }, (_, month) => titleMetrics.advanceWidth(monthTitle(month, day.slice(0, 4))))));
+    }
+
+    function monthTitle(month, year) {
+        return CalendarText.fill(Translation.tr("%1 %2"), [Translation.tr(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month]), year]);
     }
 
     function periodOf() {
@@ -513,29 +525,6 @@ FocusScope {
                 Layout.fillWidth: true
                 spacing: 8
 
-                Row {
-                    spacing: 8
-                    height: todayButton.height
-
-                    StyledText {
-                        id: heading
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.title
-                        font.pixelSize: 17
-                        font.weight: Font.Medium
-                        Accessible.role: Accessible.Heading
-                        TapHandler {
-                            onTapped: root.show(root.view, root.today, new Date(Backend.now).getHours())
-                        }
-                    }
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: text !== ""
-                        text: root.periodOf()
-                        color: Appearance.colors.colSubtext
-                    }
-                }
-
                 RippleButtonWithIcon {
                     id: todayButton
                     materialIcon: "today"
@@ -571,6 +560,49 @@ FocusScope {
                         iconSize: 19
                         horizontalAlignment: Text.AlignHCenter
                         Accessible.ignored: true
+                    }
+                }
+
+                FontMetrics {
+                    id: titleMetrics
+                    font: heading.font
+                }
+
+                // The title after Today and the arrows (Google Calendar's order), in a slot whose width
+                // comes from the header and its controls, never from the title: the slot takes the room the
+                // controls leave, or a line of its own when that is less than the year's longest month
+                // title, so no title or period moves a control. A title longer than its slot elides.
+                Item {
+                    id: titleSlot
+                    readonly property real room: Math.floor(header.width - header.children.reduce((taken, item) => item === titleSlot || !item.visible ? taken : taken + item.width + header.spacing, 0))
+                    width: room >= root._titleWidth(heading.font, root.day) ? room : header.width
+                    height: todayButton.height
+
+                    Row {
+                        spacing: 8
+                        height: parent.height
+
+                        StyledText {
+                            id: heading
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, titleSlot.width)
+                            text: root.title
+                            elide: Text.ElideRight
+                            font.pixelSize: 17
+                            font.weight: Font.Medium
+                            Accessible.role: Accessible.Heading
+                            TapHandler {
+                                onTapped: root.show(root.view, root.today, new Date(Backend.now).getHours())
+                            }
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, titleSlot.width - heading.width - parent.spacing)
+                            visible: text !== ""
+                            text: root.periodOf()
+                            elide: Text.ElideRight
+                            color: Appearance.colors.colSubtext
+                        }
                     }
                 }
 
@@ -637,12 +669,37 @@ FocusScope {
                     }
                     onClicked: root.newEventAtFocus()
                 }
+                // As wide as its longer label, so muting moves nothing beside it.
                 RippleButtonWithIcon {
                     id: muteButton
                     materialIcon: Calendar.muted ? "notifications_off" : "notifications"
                     mainText: Calendar.muted ? Translation.tr("Unmute all reminders") : Translation.tr("Mute all reminders")
                     Accessible.name: mainText
                     onClicked: root.toggleMuted()
+                    mainContentComponent: Component {
+                        Item {
+                            implicitWidth: Math.ceil(Math.max(muteLabel.width, unmuteLabel.width))
+                            implicitHeight: muteText.implicitHeight
+
+                            StyledText {
+                                id: muteText
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: muteButton.mainText
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                color: Appearance.colors.colOnSecondaryContainer
+                            }
+                            TextMetrics {
+                                id: muteLabel
+                                font: muteText.font
+                                text: Translation.tr("Mute all reminders")
+                            }
+                            TextMetrics {
+                                id: unmuteLabel
+                                font: muteText.font
+                                text: Translation.tr("Unmute all reminders")
+                            }
+                        }
+                    }
                 }
                 RippleButton {
                     id: closeButton

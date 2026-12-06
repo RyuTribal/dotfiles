@@ -5,6 +5,7 @@ import QtTest
 import qs
 import qs.services
 import qs.modules.calendar
+import qs.modules.common
 
 // Runs through backend_tests.sh (calendar_root, TZ=Europe/Stockholm); the clock is Thu 03/12/2026 14:20.
 TestCase {
@@ -16,6 +17,7 @@ TestCase {
     height: 900
 
     readonly property string today: "2026-12-03"
+    readonly property var fakeFont: Appearance.font
     property int instance: 0
 
     Component {
@@ -64,6 +66,7 @@ TestCase {
 
     function cleanup() {
         GlobalStates.calendarOpen = false;
+        Appearance.font = tc.fakeFont;
     }
 
     function feedTopic(overrides, status, error) {
@@ -1521,5 +1524,95 @@ TestCase {
         const ids = view.entries.map(entry => entry.id);
         const drawn = view.list.contentItem.children.filter(child => child.visible && child.modelData !== undefined).map(child => child.modelData.id);
         compare(drawn.filter(id => !ids.includes(id)), []);
+    }
+
+    // Lays out every item under `item`: a layout places its children at its own polish, not at once.
+    function laidOut(item) {
+        const all = [item];
+        for (let at = 0; at < all.length; at++) {
+            waitForItemPolished(all[at]);
+            for (const child of all[at].children)
+                all.push(child);
+        }
+    }
+
+    // The live Appearance.qml's families and sizes (Rubik and Material Symbols Rounded are the shell's
+    // own fonts, installed with it), so a label and an icon measure as they do on screen: the fake's
+    // one family draws an icon's name as text.
+    function liveFont() {
+        Appearance.font = {
+            family: {
+                main: "Rubik",
+                title: "Rubik",
+                iconMaterial: "Material Symbols Rounded",
+                iconNerd: "sans-serif",
+                monospace: "monospace",
+                reading: "Rubik",
+                expressive: "Rubik"
+            },
+            pixelSize: {
+                smallest: 10,
+                smaller: 12,
+                small: 15,
+                normal: 16,
+                large: 17,
+                larger: 19,
+                huge: 22,
+                hugeass: 23
+            }
+        };
+    }
+
+    // Where `item` sits in `within`, to the hundredth of a pixel.
+    function placeIn(item, within) {
+        const point = item.mapToItem(within, 0, 0);
+        return Math.round(point.x * 100) / 100 + "," + Math.round(point.y * 100) / 100;
+    }
+
+    // Google Calendar's header: Today, the arrows, then the title and its period. Every control stands
+    // where it is whatever the title says: each month of a year (May the shortest name, September the
+    // longest), each week's dates, each agenda page, and the three views between them.
+    function test_headerControlsStandStillForEveryTitle() {
+        liveFont();
+        const win = open();
+        const body = win.body;
+        const controls = [body.todayButton, body.previousButton, body.nextButton, body.viewButtons, body.newEventButton, body.muteButton, body.closeButton];
+        const place = () => JSON.stringify(controls.map(control => placeIn(control, body)));
+        laidOut(body);
+        const first = place();
+        const seen = [];
+        for (const [view, pages] of [["week", 10], ["month", 12], ["agenda", 3]]) {
+            body.switchTo(view);
+            answerLists([]);
+            laidOut(body);
+            for (let page = 0; page < pages; page++) {
+                compare(place(), first, body.heading.text + " " + body.periodOf());
+                seen.push(body.heading.text);
+                clickItem(body.nextButton);
+                answerLists([]);
+                laidOut(body);
+            }
+        }
+        verify(seen.indexOf("May 2027") >= 0 && seen.indexOf("September 2027") >= 0, JSON.stringify(seen));
+        verify(body.todayButton.x < body.previousButton.x && body.nextButton.mapToItem(body, 0, 0).x < body.heading.mapToItem(body, 0, 0).x, "Today and the arrows lead the title");
+    }
+
+    // The mute button is as wide as its longer label, so muting moves nothing in the header.
+    function test_mutingMovesNothingInTheHeader() {
+        liveFont();
+        const win = open();
+        const body = win.body;
+        const place = () => [body.newEventButton, body.muteButton, body.closeButton].map(control => placeIn(control, body) + " " + control.width).join(" ");
+        laidOut(body);
+        const unmuted = place();
+        feedTopic({
+            reminders: {
+                muted: true,
+                default_min: 10
+            }
+        });
+        compare(body.muteButton.mainText, "Unmute all reminders");
+        laidOut(body);
+        compare(place(), unmuted);
     }
 }

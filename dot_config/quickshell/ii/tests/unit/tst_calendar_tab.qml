@@ -837,6 +837,42 @@ TestCase {
         compare(fade.duration, Appearance.animationCurves.expressiveFastSpatialDuration);
     }
 
+    // Lays out every item under `item`: a layout places its children at its own polish, not at once.
+    function laidOut(item) {
+        const all = [item];
+        for (let at = 0; at < all.length; at++) {
+            waitForItemPolished(all[at]);
+            for (const child of all[at].children)
+                all.push(child);
+        }
+    }
+
+    // Google Calendar's head: Today, the arrows, then the title. Today, the arrows and everything after
+    // the title stand where they are for every month of a year, the shortest name (May) and the longest
+    // (September) among them.
+    function test_headControlsStandStillForEveryMonth() {
+        const rows = monthRows();
+        feed("ok", {
+            today: [rows[1], rows[0], rows[2]]
+        });
+        const tab = make(rows);
+        const names = ["Today", "Previous month", "Next month", "Mute all reminders", "Open calendar"];
+        const heading = descendants(tab).find(child => child.text === "December 2026");
+        const placeOf = () => names.map(name => button(tab, name).mapToItem(tab, 0, 0)).concat([named(tab, "nextLine").mapToItem(tab, 0, 0)]).map(point => Math.round(point.x * 100) / 100 + "," + Math.round(point.y * 100) / 100);
+        mouseClick(button(tab, "Next month"));
+        compare(heading.text, "January 2027");
+        laidOut(tab);
+        const january = JSON.stringify(placeOf());
+        for (let month = 1; month < 12; month++) {
+            mouseClick(button(tab, "Next month"));
+            laidOut(tab);
+            compare(JSON.stringify(placeOf()), january, heading.text);
+        }
+        compare(heading.text, "December 2027");
+        verify(button(tab, "Next month").mapToItem(tab, 0, 0).x < heading.mapToItem(tab, 0, 0).x, "the arrows lead the title");
+        verify(button(tab, "Today").mapToItem(tab, 0, 0).x < button(tab, "Previous month").mapToItem(tab, 0, 0).x, "Today leads the arrows");
+    }
+
     function restX(item, within) {
         return item.mapToItem(within, 0, 0).x;
     }

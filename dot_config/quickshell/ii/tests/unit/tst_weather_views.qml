@@ -791,4 +791,34 @@ TestCase {
         verify(humidity.running, "the humidity fades in");
         compare(animation(humidity, "fade").duration, curves.expressiveFastSpatialDuration);
     }
+
+    // Lays out every item under `item`: a layout places its children at its own polish, not at once.
+    function laidOut(item) {
+        const all = [item];
+        for (let at = 0; at < all.length; at++) {
+            waitForItemPolished(all[at]);
+            for (const child of all[at].children)
+                all.push(child);
+        }
+    }
+
+    // The relocate button ends the place's row, so a short place name and a long one leave it where it is.
+    function test_tabRelocateButtonStandsStillForAnyPlace() {
+        const made = tab();
+        made.shown = true;
+        const relocate = named(made, "relocateButton");
+        verify(relocate.visible, "the place came from geoclue, so it can be found again");
+        const at = () => relocate.mapToItem(made, 0, 0).x;
+        const short = exampleData("geoclue");
+        short.location.name = "Ed";
+        weatherFrame("ok", short);
+        laidOut(made);
+        const shortAt = at();
+        const long = exampleData("geoclue");
+        long.location.name = "Invented Upper Långträsk by the Long Lake";
+        weatherFrame("ok", long);
+        laidOut(made);
+        verify(textItem(made, "Invented Upper Långträsk by the Long Lake") !== undefined);
+        compare(at(), shortAt);
+    }
 }

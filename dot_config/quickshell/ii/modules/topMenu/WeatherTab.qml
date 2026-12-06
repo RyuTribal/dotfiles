@@ -147,6 +147,19 @@ Item {
                                 reduced: root.reducedMotion
                             }
                         }
+                        StyledText {
+                            objectName: "relocating"
+                            Layout.fillWidth: true
+                            visible: Weather.relocating
+                            text: Translation.tr("Finding your location…")
+                            elide: Text.ElideRight
+                            color: Appearance.colors.colOnPrimaryContainer
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            visible: !Weather.relocating
+                        }
+                        // At the row's end, so the place's name never moves it.
                         RippleButton {
                             id: relocateButton
                             objectName: "relocateButton"
@@ -185,18 +198,6 @@ Item {
                             StyledToolTip {
                                 content: relocateButton.Accessible.name
                             }
-                        }
-                        StyledText {
-                            objectName: "relocating"
-                            Layout.fillWidth: true
-                            visible: Weather.relocating
-                            text: Translation.tr("Finding your location…")
-                            elide: Text.ElideRight
-                            color: Appearance.colors.colOnPrimaryContainer
-                        }
-                        Item {
-                            Layout.fillWidth: true
-                            visible: !Weather.relocating
                         }
                     }
 

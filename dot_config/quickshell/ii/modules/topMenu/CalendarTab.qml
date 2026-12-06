@@ -97,6 +97,14 @@ Item {
         monthView.activeIndex = at >= 0 ? at : Math.max(0, gridDays.indexOf(shownDay.slice(0, 8) + "01"));
     }
 
+    // The widest title the year of `day` can show, in `font`: the width the head keeps for its title.
+    function _titleWidth(font, day) {
+        const titles = day === "" ? [Translation.tr("Calendar")] : Array.from({
+            length: 12
+        }, (_, month) => Qt.locale().toString(new Date(Number(day.slice(0, 4)), month, 1), "MMMM yyyy"));
+        return Math.ceil(Math.max(...titles.map(title => titleMetrics.advanceWidth(title))));
+    }
+
     function openDay(index) {
         monthView.settle();
         monthView.activeIndex = index;
@@ -319,34 +327,29 @@ Item {
             Layout.fillWidth: true
             implicitHeight: head.implicitHeight
 
-            // One line when the Next up line keeps at least 240 px beside the rest; else it takes a line of
-            // its own and the buttons after it wrap under it, so nothing is ever cut (mockup B at 150%).
+            // Google Calendar's order: Today and the arrows lead, so no month's name moves them, then the
+            // title in the width of the year's longest month name, so nothing after it moves either. One
+            // line when the Next up line keeps at least 240 px beside the rest; else it takes a line of its
+            // own and the buttons after it wrap under it, so nothing is ever cut (mockup B at 150%).
             Flow {
                 id: head
                 width: parent.width
                 spacing: 8
 
-                readonly property real fixedWidth: heading.implicitWidth + previousButton.implicitWidth + nextButton.implicitWidth + todayButton.implicitWidth + muteButton.implicitWidth + openButton.implicitWidth + 6 * spacing
+                readonly property real titleWidth: root._titleWidth(titleMetrics.font, root.shownDay)
+                readonly property real fixedWidth: titleWidth + previousButton.implicitWidth + nextButton.implicitWidth + todayButton.implicitWidth + muteButton.implicitWidth + openButton.implicitWidth + 6 * spacing
 
-                StyledText {
-                    id: heading
-                    height: todayButton.implicitHeight
-                    verticalAlignment: Text.AlignVCenter
-                    text: root.shownDay === "" ? Translation.tr("Calendar") : Qt.locale().toString(new Date(...CalendarText.civil(root.shownDay)), "MMMM yyyy")
-                    font.pixelSize: Appearance.font.pixelSize.large
-                    font.weight: Font.Medium
-                    color: Appearance.colors.colOnLayer1
-                    Accessible.role: Accessible.Heading
-                    Accessible.name: text
-                    onTextChanged: titleFade.play()
+                FontMetrics {
+                    id: titleMetrics
+                    font: heading.font
+                }
 
-                    Appear {
-                        id: titleFade
-                        objectName: "titleFade"
-                        target: heading
-                        distance: 0
-                        reduced: root.reducedMotion
-                    }
+                RippleButtonWithIcon {
+                    id: todayButton
+                    materialIcon: "today"
+                    mainText: Translation.tr("Today")
+                    Accessible.name: mainText
+                    onClicked: root.goToday(true)
                 }
                 RippleButton {
                     id: previousButton
@@ -378,12 +381,26 @@ Item {
                         Accessible.ignored: true
                     }
                 }
-                RippleButtonWithIcon {
-                    id: todayButton
-                    materialIcon: "today"
-                    mainText: Translation.tr("Today")
-                    Accessible.name: mainText
-                    onClicked: root.goToday(true)
+                StyledText {
+                    id: heading
+                    width: head.titleWidth
+                    height: todayButton.implicitHeight
+                    verticalAlignment: Text.AlignVCenter
+                    text: root.shownDay === "" ? Translation.tr("Calendar") : Qt.locale().toString(new Date(...CalendarText.civil(root.shownDay)), "MMMM yyyy")
+                    font.pixelSize: Appearance.font.pixelSize.large
+                    font.weight: Font.Medium
+                    color: Appearance.colors.colOnLayer1
+                    Accessible.role: Accessible.Heading
+                    Accessible.name: text
+                    onTextChanged: titleFade.play()
+
+                    Appear {
+                        id: titleFade
+                        objectName: "titleFade"
+                        target: heading
+                        distance: 0
+                        reduced: root.reducedMotion
+                    }
                 }
 
                 Item {

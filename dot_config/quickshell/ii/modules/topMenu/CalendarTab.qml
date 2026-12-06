@@ -33,12 +33,13 @@ Item {
     readonly property string shownDay: month !== "" ? month : today
     readonly property var range: shownDay === "" ? null : CalendarText.rangeOf("month", shownDay)
     readonly property var gridDays: range === null ? [] : Days.daysFrom(CalendarText.dayOf(range.from), 42)
-    readonly property var rows: Calendar.tabOccurrences.items
+    readonly property BackendList monthList: Calendar.tabMonths[monthView.shownPage]
+    readonly property var rows: monthList.items
     readonly property var byDay: range === null ? [] : Days.rowsByDay(gridDays, rows, range.from, range.to)
     readonly property var feedById: Calendar.feeds.reduce((byId, feed) => Object.assign(byId, {
             [feed.id]: feed
         }), {})
-    readonly property bool monthEmpty: range !== null && !Calendar.tabOccurrences.loading && Calendar.tabOccurrences.errorCode === "" && rows.length === 0
+    readonly property bool monthEmpty: range !== null && !monthList.loading && monthList.errorCode === "" && rows.length === 0
 
     readonly property var nextRow: Days.nextRow(Calendar.today, Calendar.upcoming, minuteNow)
     readonly property bool nextLaterDay: nextRow !== null && CalendarText.dayOf(nextRow.start_at) !== Calendar.day
@@ -247,8 +248,9 @@ Item {
         }
     }
 
+    // Each page's month while the tab shows: the month shown and the months either side, asked ahead.
     function _askMonth() {
-        Calendar.tabRange = shown && bodyShown ? range : null;
+        Calendar.tabRanges = (monthView.pageMonths ?? ["", "", ""]).map(day => shown && bodyShown && day !== "" ? CalendarText.rangeOf("month", day) : null);
     }
 
     onShownChanged: {
@@ -259,13 +261,12 @@ Item {
         }
     }
     onBodyShownChanged: _askMonth()
-    onRangeChanged: _askMonth()
     onGridDaysChanged: _settleActive()
     Component.onCompleted: {
         _askMonth();
         _settleActive();
     }
-    Component.onDestruction: Calendar.tabRange = null
+    Component.onDestruction: Calendar.tabRanges = [null, null, null]
     Window.onActiveFocusItemChanged: _clearReadOnly()
 
     Connections {
@@ -591,8 +592,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: root.bodyShown
-            gridDays: root.gridDays
-            byDay: root.byDay
+            pageRows: Calendar.tabMonths.map(list => list.items)
             feeds: root.feedById
             nextId: root.nextRow?.id ?? ""
             today: root.today
@@ -600,6 +600,7 @@ Item {
             reducedMotion: root.reducedMotion
             onOpened: index => root.openDay(index)
             onPageRequested: step => root.page(step)
+            onPageMonthsChanged: root._askMonth()
         }
 
         Item {

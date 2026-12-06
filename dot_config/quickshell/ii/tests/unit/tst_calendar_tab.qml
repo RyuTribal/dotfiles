@@ -155,6 +155,14 @@ TestCase {
         wait(0);
     }
 
+    // The tab before any month's rows have come.
+    function unanswered() {
+        const tab = createTemporaryObject(tabComponent, tc);
+        verify(tab !== null);
+        waitForItemPolished(tab);
+        return tab;
+    }
+
     function make(rows) {
         const tab = createTemporaryObject(tabComponent, tc);
         verify(tab !== null);
@@ -170,10 +178,17 @@ TestCase {
         return found;
     }
 
+    // Visible and on screen: inside every clipping item above it, as a month page beside the shown one
+    // is not.
     function shown(item) {
         for (let at = item; at; at = at.parent) {
             if (!at.visible)
                 return false;
+            if (at !== item && at.clip) {
+                const box = item.mapToItem(at, 0, 0, item.width, item.height);
+                if (box.x >= at.width || box.x + box.width <= 0 || box.y >= at.height || box.y + box.height <= 0)
+                    return false;
+            }
         }
         return true;
     }
@@ -259,7 +274,7 @@ TestCase {
         compare(tab.monthView.cells.itemAt(1).modelData, "2026-12-01");
         compare(tab.monthView.cells.itemAt(41).modelData, "2027-01-10");
         verify(hasText(tab, "December 2026"), JSON.stringify(shownTexts(tab)));
-        const asked = calls("calendar.list")[0].args;
+        const asked = calls("calendar.list").find(call => call.args.from === new Date(2026, 10, 30).getTime()).args;
         compare(asked.collection, "occurrences");
         compare(asked.from, new Date(2026, 10, 30).getTime());
         compare(asked.to, new Date(2027, 0, 11).getTime());
@@ -467,7 +482,7 @@ TestCase {
         const tab = make(monthRows());
         mouseClick(button(tab, "Next month"));
         verify(hasText(tab, "January 2027"), JSON.stringify(shownTexts(tab)));
-        compare(Calendar.tabRange.from, new Date(2026, 11, 28).getTime());
+        compare(Calendar.tabRanges[tab.monthView.shownPage].from, new Date(2026, 11, 28).getTime());
         mouseClick(button(tab, "Previous month"));
         mouseClick(button(tab, "Previous month"));
         verify(hasText(tab, "November 2026"), JSON.stringify(shownTexts(tab)));
@@ -484,17 +499,29 @@ TestCase {
         verify(hasText(tab, "December 2026"), "the menu opens on today's month");
     }
 
-    // The tab's month is asked only while it shows, and the window's range is never moved by it.
+    // The first day of each month grid asked of the engine, in the order asked.
+    function askedFrom() {
+        return calls("calendar.list").map(call => new Date(call.args.from).toDateString());
+    }
+
+    // The tab's month and the months either side are asked only while it shows, once each: a turn asks
+    // only for the month that comes next to the new one. The window's range is never moved by them.
     function test_monthIsAskedOnlyWhileShown() {
         const tab = make(monthRows());
+        const grid = (year, month, day) => new Date(year, month, day).toDateString();
+        compare(askedFrom().sort(), [grid(2026, 9, 26), grid(2026, 10, 30), grid(2026, 11, 28)].sort(), "November, December and January");
+        liveMotion(tab);
+        mouseClick(button(tab, "Next month"));
+        frames(() => offset(liveCell(tab, "2027-01-12"), tab));
+        wait(0);
+        compare(askedFrom().slice(3), [grid(2027, 1, 1)], "the turn to January asks only for February");
         Calendar.range = null;
-        verify(Calendar.tabRange !== null);
         tab.shown = false;
-        compare(Calendar.tabRange, null);
-        compare(Calendar.tabOccurrences.active, false);
+        compare(Calendar.tabRanges, [null, null, null]);
+        compare(Calendar.tabMonths.filter(list => list.active).length, 0);
         compare(Calendar.range, null, "the window's range stays its own");
         tab.shown = true;
-        verify(Calendar.tabRange !== null);
+        compare(Calendar.tabRanges.filter(range => range !== null).length, 3);
         compare(Calendar.range, null);
     }
 
@@ -636,6 +663,9 @@ TestCase {
         compare(descendants(tab).filter(child => child.Accessible.name === "Show in calendar" && shown(child)).length, 0);
         const opens = descendants(tab).filter(child => typeof child.clicked === "function" && child.Accessible.name === "Open calendar" && shown(child));
         compare(opens.length, 2, "the head's and the added line's");
+        // The added line's button just appeared: its layouts place it at their next polish.
+        for (let at = opens[1].parent; at && at !== tab.parent; at = at.parent)
+            waitForItemPolished(at);
         mouseClick(opens[1]);
         compare(Calendar.requestedDay, "");
         compare(GlobalStates.calendarOpen, true);
@@ -823,7 +853,7 @@ TestCase {
 
     // A chip that arrives with its month fades in over the fast spatial duration.
     function test_chipFadeTakesTheFastSpatialDuration() {
-        const tab = make([]);
+        const tab = unanswered();
         liveMotion(tab);
         mouseClick(button(tab, "Next month"));
         frames(() => offset(liveCell(tab, "2027-01-12"), tab));
@@ -969,6 +999,25 @@ TestCase {
         compare(samples[samples.length - 1], 0);
     }
 
+    // A turn of one month only moves pages: the month turned to is built ahead, so no item is made while
+    // the pages slide, Next or Previous.
+    function test_aTurnCreatesNoItem() {
+        const tab = make(monthRows());
+        liveMotion(tab);
+        for (const [go, day] of [["Next month", "2027-01-12"], ["Previous month", "2026-12-15"], ["Previous month", "2026-11-17"]]) {
+            const before = new Set(descendants(tab.monthView));
+            mouseClick(button(tab, go));
+            const entering = liveCell(tab, day);
+            const made = () => descendants(tab.monthView).filter(item => !before.has(item)).length;
+            compare(made(), 0, go + ": items made as the turn starts");
+            for (let frame = 0; Math.abs(offset(entering, tab)) > 0.5 && frame < 60; frame++) {
+                compare(made(), 0, go + ": items made on frame " + frame);
+                wait(16);
+            }
+            frames(() => offset(entering, tab));
+        }
+    }
+
     // A turn moves the pages and fades nothing: no item of the month and not the title is part way
     // transparent on any frame, the chips of November's last days, which hold December's events, included.
     function test_aTurnChangesNoOpacity() {
@@ -1057,13 +1106,16 @@ TestCase {
 
     // A month's rows arriving: their chips fade in.
     function test_chipsFadeInWhenTheMonthArrives() {
-        const tab = make([]);
+        const tab = unanswered();
         slowMotion(tab);
         mouseClick(button(tab, "Next month"));
-        tryVerify(() => Math.abs(restX(liveCell(tab, "2027-01-12"), tab.monthView) - liveCell(tab, "2027-01-12").x) < 0.01, 3000);
-        answerMonth([timed("9:0", "Invented launch", new Date(2027, 0, 12, 9, 0).getTime(), new Date(2027, 0, 12, 10, 0).getTime())]);
-        const chip = liveCell(tab, "2027-01-12").chip;
-        verify(chip.item !== null, "the chip is there");
+        const chip = liveCell(tab, "2027-01-20").chip;
+        wait(50);
+        answerMonth([timed("10:0", "Invented workshop", new Date(2027, 0, 20, 9, 0).getTime(), new Date(2027, 0, 20, 10, 0).getTime())]);
+        verify(Math.abs(offset(liveCell(tab, "2027-01-20"), tab)) > 1, "the rows came during the slide");
+        compare(chip.item, null, "rows that come during the slide wait for the pages to stand");
+        tryVerify(() => Math.abs(offset(liveCell(tab, "2027-01-20"), tab)) < 0.01, 3000);
+        tryVerify(() => chip.item !== null, 3000, "the chip is there");
         wait(100);
         verify(chip.item.opacity < 1, "the chip fades in: " + chip.item.opacity);
         tryCompare(chip.item, "opacity", 1, 3000);

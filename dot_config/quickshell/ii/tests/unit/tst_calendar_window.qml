@@ -6,6 +6,7 @@ import qs
 import qs.services
 import qs.modules.calendar
 import qs.modules.common
+import qs.modules.topMenu
 
 // Runs through backend_tests.sh (calendar_root, TZ=Europe/Stockholm); the clock is Thu 03/12/2026 14:20.
 TestCase {
@@ -23,6 +24,20 @@ TestCase {
     Component {
         id: windowComponent
         CalendarWindow {}
+    }
+
+    // The top menu, its Calendar tab the real one, for its tab switch beside the window's month turn.
+    Component {
+        id: menuComponent
+        Item {
+            readonly property alias content: content
+            width: 860
+            height: 520
+            TopMenuContent {
+                id: content
+                scopeRoot: null
+            }
+        }
     }
 
     function at(day, hour, minute) {
@@ -161,9 +176,10 @@ TestCase {
             collect(item.contentItem, test, into);
     }
 
+    // The row lists: every ListView but the Month view's pages (MonthPager), which page months, not rows.
     function listViews(item) {
         const found = [];
-        collect(item, each => each.currentIndex !== undefined && each.model !== undefined && each.positionViewAtIndex !== undefined, found);
+        collect(item, each => each.currentIndex !== undefined && each.model !== undefined && each.positionViewAtIndex !== undefined && !(each.parent instanceof MonthPager), found);
         return found;
     }
 
@@ -294,6 +310,136 @@ TestCase {
         compare(GlobalStates.calendarOpen, true);
     }
 
+    // The Month view, its rows answered and at rest, focus in its grid.
+    function monthOf(rows) {
+        const win = open({}, rows);
+        const body = win.body;
+        keyClick(Qt.Key_M);
+        compare(body.view, "month");
+        answerLists(rows);
+        body.monthView.grid.forceActiveFocus();
+        return body;
+    }
+
+    // The cell of `day` on the Month view's shown page.
+    function monthCell(body, day) {
+        return body.monthView.monthGrid.cells.itemAt(body.monthView.gridDays.indexOf(day));
+    }
+
+    // Where a cell of the Month view stands from its place in its page: 0 at rest.
+    function offset(cell, body) {
+        return cell.mapToItem(body.monthView, 0, 0).x - cell.x;
+    }
+
+    // Samples `read` once a frame from now until it holds for ten frames (three seconds at most).
+    function frames(read) {
+        const samples = [read()];
+        for (let still = 0, count = 0; still < 10 && count < 180; count++) {
+            wait(16);
+            samples.push(read());
+            still = JSON.stringify(samples[samples.length - 1]) === JSON.stringify(samples[samples.length - 2]) ? still + 1 : 0;
+        }
+        return samples;
+    }
+
+    // The window's month turn is the top menu's tab switch: started together, the window's month and the
+    // menu's tab cover the same share of their way on every frame and land on the same frame.
+    function test_monthTurnMovesAsTheTabSwitch() {
+        const body = monthOf([event("1:1", "Invented review", tc.today, 15, 16)]);
+        const holder = createTemporaryObject(menuComponent, tc);
+        const menu = holder.content;
+        GlobalStates.topMenuOpen = true;
+        menu.selectedTab = 1;
+        const tab = [];
+        collect(menu, item => item.monthView !== undefined && item.goToday !== undefined, tab);
+        verify(tab.length === 1, "the Calendar tab is in the menu");
+        const tabAt = () => tab[0].mapToItem(menu, 0, 0).x;
+        frames(tabAt);
+        body.monthView.grid.forceActiveFocus();
+
+        // body.page(1) is what Next and N run; called here so the two moves start in one event.
+        const tabFrom = tabAt();
+        body.page(1);
+        menu.selectedTab = 2;
+        compare(body.heading.text, "January 2027");
+        const entering = monthCell(body, "2027-01-12");
+        const monthFrom = offset(entering, body);
+        const samples = frames(() => [tabAt(), offset(entering, body)]);
+        const [tabTo, monthTo] = samples[samples.length - 1];
+        verify(tabTo < tabFrom - 1, "the tab strip moved to Weather: " + tabFrom + " to " + tabTo);
+        compare(monthTo, 0, "January is at rest");
+        const shares = samples.map(([tabX, monthX]) => [(tabX - tabFrom) / (tabTo - tabFrom), (monthX - monthFrom) / (monthTo - monthFrom)]);
+        verify(shares.some(([tabShare]) => tabShare > 0.2 && tabShare < 0.8), "a frame in the middle of the switch: " + JSON.stringify(shares));
+        for (const [frame, [tabShare, monthShare]] of shares.entries())
+            verify(Math.abs(tabShare - monthShare) < 0.02, "frame " + frame + ": the tab is " + tabShare + " of its way, the month " + monthShare + ": " + JSON.stringify(shares));
+    }
+
+    // Next (body.page(1), what Next and N run, so the first sample is the turn's first state) brings the
+    // next month in a full page from the right while the month shown leaves a full page to
+    // the left, the two a page apart on every frame; Previous travels back from the left.
+    function test_monthTurnsAFullPage() {
+        const body = monthOf([]);
+        const width = body.monthView.width;
+        const left = monthCell(body, "2026-12-15");
+        compare(offset(left, body), 0);
+        body.page(1);
+        const entering = monthCell(body, "2027-01-12");
+        compare(offset(entering, body), width, "January starts a full page to the right");
+        const next = frames(() => [offset(entering, body), offset(left, body)]);
+        verify(next.some(([at]) => at > 1 && at < width - 1), "January slides in: " + JSON.stringify(next));
+        for (const [at, leaving] of next)
+            verify(Math.abs(at - leaving - width) < 0.01, "December leaves a page ahead of January: " + at + ", " + leaving);
+        compare(next[next.length - 1][0], 0, "January lands in its place");
+        body.page(-1);
+        const back = monthCell(body, "2026-12-15");
+        compare(offset(back, body), -width, "Previous brings December from a full page to the left");
+        const previous = frames(() => offset(back, body));
+        verify(previous.some(at => at < -1 && at > -width + 1), "December slides in: " + JSON.stringify(previous));
+        compare(previous[previous.length - 1], 0);
+    }
+
+    // Today from five months on turns one page back, never through the months between.
+    function test_monthTodayTurnsOnePage() {
+        const body = monthOf([]);
+        for (let month = 0; month < 5; month++) {
+            body.page(1);
+            frames(() => body.monthView.monthGrid.cells.itemAt(0).mapToItem(body.monthView, 0, 0).x);
+        }
+        compare(body.heading.text, "May 2027");
+        const width = body.monthView.width;
+        clickItem(body.todayButton);
+        compare(body.heading.text, "December 2026");
+        const today = monthCell(body, tc.today);
+        compare(offset(today, body), -width, "December starts one page to the left");
+        const samples = frames(() => offset(today, body));
+        verify(samples.every(at => at >= -width - 0.01 && at <= 0.01), "no farther than one page: " + JSON.stringify(samples));
+        verify(samples.some(at => at < -1 && at > -width + 1), "December slides in: " + JSON.stringify(samples));
+        compare(samples[samples.length - 1], 0);
+    }
+
+    // A turn of one month only moves pages: no item is made while they slide.
+    function test_monthTurnCreatesNoItem() {
+        const body = monthOf([event("1:1", "Invented review", tc.today, 15, 16)]);
+        const all = () => {
+            const found = [];
+            collect(body.monthView, () => true, found);
+            return found;
+        };
+        for (const [step, day] of [[1, "2027-01-12"], [-1, "2026-12-15"], [-1, "2026-11-17"]]) {
+            const before = new Set(all());
+            body.page(step);
+            const entering = monthCell(body, day);
+            const made = () => all().filter(item => !before.has(item)).length;
+            compare(made(), 0, "items made as the turn starts");
+            for (let frame = 0; Math.abs(offset(entering, body)) > 0.5 && frame < 60; frame++) {
+                compare(made(), 0, "items made on frame " + frame);
+                wait(16);
+            }
+            frames(() => offset(entering, body));
+            answerLists([event("1:1", "Invented review", tc.today, 15, 16)]);
+        }
+    }
+
     function test_weekMonthAgendaSwitchAndPaging() {
         const win = open();
         const body = win.body;
@@ -320,7 +466,8 @@ TestCase {
         compare(body.view, "month");
         compare(body.heading.text, "December 2026");
         compare(body.miniMonth.band, "");
-        compare(JSON.stringify(Calendar.range), JSON.stringify(CalendarText.rangeOf("month", tc.today)));
+        compare(Calendar.range, null, "the Month view's pages have lists of their own");
+        compare(JSON.stringify(Calendar.windowMonthRanges[body.monthView.shownPage]), JSON.stringify(CalendarText.rangeOf("month", tc.today)));
         keyClick(Qt.Key_N);
         compare(body.heading.text, "January 2027");
         mouseWheel(body.monthView, 200, 200, 0, 120);

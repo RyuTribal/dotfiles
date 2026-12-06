@@ -17,19 +17,30 @@ Item {
     property string nextId: ""
     property string today: ""
     property int activeIndex: 0
+    // The rows of each page's month, by page (Calendar.windowMonths' items).
+    property var pageRows: [[], [], []]
+    property bool reducedMotion: false
     readonly property var range: CalendarText.rangeOf("month", day)
     readonly property var gridDays: Days.daysFrom(CalendarText.dayOf(range.from), 42)
     readonly property var byDay: Days.rowsByDay(gridDays, rows, range.from, range.to)
     readonly property bool empty: known && rows.length === 0
     readonly property alias grid: grid
-    readonly property alias monthGrid: monthGrid
-    readonly property alias weeks: weeks
+    readonly property alias pageMonths: pager.pageMonths
+    readonly property alias shownPage: pager.shownPage
+    // The shown page's six weeks and their grid.
+    readonly property WindowPage weeks: pager.shownContent as WindowPage
+    readonly property MonthGrid monthGrid: weeks?.monthGrid ?? null
     readonly property string activeDay: gridDays[activeIndex]
 
     signal slotRequested(var slot, Item opener)
     signal agendaRequested(string day, Item opener)
     signal chipActed(string kind, var row, Item opener)
     signal pageRequested(int step)
+
+    // Turns one page toward the month `change` moves to (MonthPager.turnPage).
+    function turnPage(step, change) {
+        pager.turnPage(step, change);
+    }
 
     function show(day) {
         activeIndex = Math.max(0, gridDays.indexOf(day));
@@ -103,12 +114,35 @@ Item {
         }
     }
 
-    Flickable {
-        id: weeks
+    // The month's pages, on the top menu's own paging, so a turn here is the tab's turn and the top menu's
+    // tab switch.
+    MonthPager {
+        id: pager
         anchors.top: weekdays.bottom
         anchors.topMargin: 4
         anchors.bottom: parent.bottom
         width: parent.width
+        shownMonth: root.day
+        pageRows: root.pageRows
+        reducedMotion: root.reducedMotion
+        pageDelegate: windowPage
+    }
+
+    // A page: its six weeks, scrolled when the cells' least height does not fit. Only the current page
+    // takes the pointer.
+    Component {
+        id: windowPage
+
+        WindowPage {}
+    }
+
+    component WindowPage: Flickable {
+        id: weeks
+
+        required property MonthPager.MonthPage monthPage
+        readonly property alias monthGrid: monthGrid
+
+        anchors.fill: parent
         clip: true
         contentWidth: width
         contentHeight: 6 * monthGrid.cellHeight
@@ -120,20 +154,33 @@ Item {
             id: monthGrid
             width: weeks.width
             height: Math.max(weeks.height, implicitHeight)
-            gridDays: root.gridDays
-            byDay: root.byDay
+            gridDays: weeks.monthPage.days
+            byDay: weeks.monthPage.byDay
             feeds: root.feeds
             nextId: root.nextId
             today: root.today
-            shownMonth: root.day
+            shownMonth: weeks.monthPage.month
             activeIndex: root.activeIndex
-            outlined: grid.outlined
+            outlined: grid.outlined && weeks.monthPage.current
             onCellClicked: index => {
+                if (!weeks.monthPage.current)
+                    return;
+                pager.settle();
                 grid.pointed(index % 7, Math.floor(index / 7));
                 root.slotRequested(root.slot(index), grid);
             }
-            onAgendaRequested: (day, opener) => root.agendaRequested(day, opener)
-            onChipActed: (kind, row, opener) => root.chipActed(kind, row, opener)
+            onAgendaRequested: (day, opener) => {
+                if (!weeks.monthPage.current)
+                    return;
+                pager.settle();
+                root.agendaRequested(day, opener);
+            }
+            onChipActed: (kind, row, opener) => {
+                if (!weeks.monthPage.current)
+                    return;
+                pager.settle();
+                root.chipActed(kind, row, opener);
+            }
         }
     }
 

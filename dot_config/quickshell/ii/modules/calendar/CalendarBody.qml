@@ -16,6 +16,7 @@ FocusScope {
     property bool leftShown: !narrow
     property bool rightShown: !narrow
     property var hidden: ({})
+    property bool reducedMotion: Application.styleHints.accessibility.motionPreference === Qt.ReducedMotion
     property string flashText: ""
     property double _flashAt: -1
     property string flashKind: "info"
@@ -33,13 +34,15 @@ FocusScope {
         byId[feed.id] = feed;
         return byId;
     }, {})
-    readonly property var rows: Calendar.occurrences.items.filter(row => !hidden[row.feed ?? "local"])
+    // The shown range's list: the Month view's shown page has a list of its own (Calendar.windowMonths).
+    readonly property BackendList shownList: view === "month" ? Calendar.windowMonths[monthView.shownPage] : Calendar.occurrences
+    readonly property var rows: shownList.items.filter(row => !hidden[row.feed ?? "local"])
     // The views' rows are the shown range's answer only while the list's last request was answered: a
     // range asked for while axon is down has none, which is not "nothing planned".
-    readonly property bool rowsKnown: Calendar.occurrences.errorCode === ""
+    readonly property bool rowsKnown: shownList.errorCode === ""
     readonly property var nextRow: Days.nextRow(Calendar.today, Calendar.upcoming, Backend.now)
     readonly property string nextId: nextRow?.id ?? ""
-    readonly property var wantedRange: shown && hasViews ? CalendarText.rangeOf(view, day) : null
+    readonly property var wantedRange: shown && hasViews && view !== "month" ? CalendarText.rangeOf(view, day) : null
     readonly property var statusLines: statusLinesOf()
     readonly property string title: titleOf()
     readonly property string unit: ({
@@ -192,13 +195,18 @@ FocusScope {
             show("week", day, hour);
             return;
         }
-        show(view, today, new Date(Backend.now).getHours());
+        show(view, today, new Date(Backend.now).getHours(), true);
     }
 
-    function show(view, day, hour) {
+    // In the Month view a move to another month turns one page toward it, unless `still`, as on arriving.
+    function show(view, day, hour, still) {
         clearFlash();
+        const turn = !still && shown && view === "month" && root.view === "month" ? CalendarText.rangeOf("month", day).from - CalendarText.rangeOf("month", root.day).from : 0;
         root.view = view;
-        root.day = day;
+        if (turn !== 0)
+            monthView.turnPage(turn, () => root.day = day);
+        else
+            root.day = day;
         if (view === "week")
             weekView.show(day, hour);
         else if (view === "month")
@@ -239,7 +247,11 @@ FocusScope {
 
     function page(step) {
         clearFlash();
-        day = Days.page(view, day, step);
+        const to = Days.page(view, day, step);
+        if (view === "month")
+            monthView.turnPage(step, () => day = to);
+        else
+            day = to;
         if (view === "week")
             weekView.show(Days.shiftDay(Days.mondayOf(day), weekView.activeIndex), weekView.activeHour);
         else if (view === "month")
@@ -439,13 +451,23 @@ FocusScope {
     }
 
     onWantedRangeChanged: Calendar.range = wantedRange
+    onViewChanged: _askMonths()
+
+    // The Month view's pages while it shows: the month shown and the months either side, asked ahead.
+    function _askMonths() {
+        Calendar.windowMonthRanges = (monthView.pageMonths ?? ["", "", ""]).map(day => shown && hasViews && view === "month" && day !== "" ? CalendarText.rangeOf("month", day) : null);
+    }
     onShownChanged: {
+        _askMonths();
         Calendar.undatedShown = shown && hasViews && (rightShown || narrow);
         if (!shown)
             closeDialogs();
     }
     onRightShownChanged: Calendar.undatedShown = shown && hasViews && (rightShown || narrow)
-    onHasViewsChanged: Calendar.undatedShown = shown && hasViews && (rightShown || narrow)
+    onHasViewsChanged: {
+        _askMonths();
+        Calendar.undatedShown = shown && hasViews && (rightShown || narrow);
+    }
     onNarrowChanged: {
         leftShown = !narrow;
         rightShown = !narrow;
@@ -453,9 +475,11 @@ FocusScope {
     Component.onCompleted: {
         handledSeq.value = Calendar.openSeq;
         Calendar.range = wantedRange;
+        _askMonths();
     }
     Component.onDestruction: {
         Calendar.range = null;
+        Calendar.windowMonthRanges = [null, null, null];
         Calendar.undatedShown = false;
     }
 
@@ -860,6 +884,9 @@ FocusScope {
                         day: root.day
                         known: root.rowsKnown
                         rows: root.view === "month" ? root.rows : []
+                        pageRows: Calendar.windowMonths.map(list => list.items.filter(row => !root.hidden[row.feed ?? "local"]))
+                        reducedMotion: root.reducedMotion
+                        onPageMonthsChanged: root._askMonths()
                         feeds: root.feedsById
                         nextId: root.nextId
                         today: root.today

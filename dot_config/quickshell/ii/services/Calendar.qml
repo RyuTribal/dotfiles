@@ -44,9 +44,12 @@ Singleton {
 
     // The views' switches: each list asks calendar.list only while its switch is on.
     property var range: null // {from, to} in ms, CalendarText.rangeOf(view, day); null while no view shows it
-    // The top menu's month, CalendarText.rangeOf("month", day), while its Calendar tab shows; null while
-    // it does not. A list of its own, so the window and the tab never move each other's range.
-    property var tabRange: null
+    // The three month pages (MonthPager) of the top menu's Calendar tab and of the window's Month view,
+    // by page: CalendarText.rangeOf("month", day) of each page's month, null for none and for all while
+    // the view does not show. Lists of their own, so no view moves another's range; a turn moves pages,
+    // so each list keeps its month and only a page given a new month asks again.
+    property var tabRanges: [null, null, null]
+    property var windowMonthRanges: [null, null, null]
     property bool undatedShown: false
     property string matchQuery: ""
 
@@ -81,16 +84,44 @@ Singleton {
         active: root.range !== null
     }
 
-    // The tab's month grid counts every row of a day, so it takes every page.
-    readonly property BackendList tabOccurrences: BackendList {
+    readonly property list<MonthList> tabMonths: [
+        MonthList {
+            range: root.tabRanges[0]
+        },
+        MonthList {
+            range: root.tabRanges[1]
+        },
+        MonthList {
+            range: root.tabRanges[2]
+        }
+    ]
+    readonly property list<MonthList> windowMonths: [
+        MonthList {
+            range: root.windowMonthRanges[0]
+        },
+        MonthList {
+            range: root.windowMonthRanges[1]
+        },
+        MonthList {
+            range: root.windowMonthRanges[2]
+        }
+    ]
+
+    // A month page's list. A month grid counts every row of a day, so it takes every page. Its range is
+    // read as two numbers, so a new ranges array that keeps the page's month asks nothing again.
+    component MonthList: BackendList {
+        property var range: null
+        readonly property double from: range?.from ?? -1
+        readonly property double to: range?.to ?? -1
+
         method: "calendar.list"
         collection: "occurrences"
-        args: root.tabRange === null ? ({}) : ({
-                from: root.tabRange.from,
-                to: root.tabRange.to
+        args: from < 0 ? ({}) : ({
+                from: from,
+                to: to
             })
         collectionRev: root.occurrencesRev
-        active: root.tabRange !== null
+        active: from >= 0
         onItemsChanged: {
             if (items.length < total)
                 Qt.callLater(fetchMore);

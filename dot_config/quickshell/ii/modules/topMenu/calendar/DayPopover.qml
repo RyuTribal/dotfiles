@@ -84,21 +84,25 @@ Controls.Popup {
     enter: reducedMotion ? null : growIn
     exit: reducedMotion || _snap ? null : shrinkOut
 
+    // Growing in is a region-sized move: the default spatial duration, its fade the fast one; leaving
+    // takes the fast one for both.
     Transition {
         id: growIn
         NumberAnimation {
+            objectName: "growScale"
             property: "scale"
             from: 0.92
             to: 1
-            duration: Appearance.animation.elementMoveEnter.duration
+            duration: Appearance.animationCurves.expressiveDefaultSpatialDuration
             easing.type: Appearance.animation.elementMoveEnter.type
             easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
         }
         NumberAnimation {
+            objectName: "growFade"
             property: "opacity"
             from: 0
             to: 1
-            duration: Appearance.animation.elementMoveFast.duration
+            duration: Appearance.animationCurves.expressiveFastSpatialDuration
             easing.type: Appearance.animation.elementMoveFast.type
             easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
         }
@@ -106,16 +110,18 @@ Controls.Popup {
     Transition {
         id: shrinkOut
         NumberAnimation {
+            objectName: "shrinkScale"
             property: "scale"
             to: 0.92
-            duration: Appearance.animation.elementMoveExit.duration
+            duration: Appearance.animationCurves.expressiveFastSpatialDuration
             easing.type: Appearance.animation.elementMoveExit.type
             easing.bezierCurve: Appearance.animation.elementMoveExit.bezierCurve
         }
         NumberAnimation {
+            objectName: "shrinkFade"
             property: "opacity"
             to: 0
-            duration: Appearance.animation.elementMoveExit.duration
+            duration: Appearance.animationCurves.expressiveFastSpatialDuration
             easing.type: Appearance.animation.elementMoveExit.type
             easing.bezierCurve: Appearance.animation.elementMoveExit.bezierCurve
         }

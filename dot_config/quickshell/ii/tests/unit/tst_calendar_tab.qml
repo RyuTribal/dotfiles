@@ -108,7 +108,17 @@ TestCase {
 
     function cleanup() {
         Appearance.font = tc.fakeFont;
-        Appearance.motion.duration = 0;
+        tokens(0, 0, 0, 0);
+    }
+
+    // Gives the fake Appearance's tokens their durations: the three spatial ones and every other
+    // animation token (elementMoveFast's effects duration and the rest).
+    function tokens(fast, standard, slow, others) {
+        Appearance.animationCurves.expressiveFastSpatialDuration = fast;
+        Appearance.animationCurves.expressiveDefaultSpatialDuration = standard;
+        Appearance.animationCurves.expressiveSlowSpatialDuration = slow;
+        Appearance.animationCurves.expressiveEffectsDuration = others;
+        Appearance.motion.duration = others;
     }
 
     function feed(status, overrides, error) {
@@ -739,7 +749,92 @@ TestCase {
     // sample taken soon after the start lands mid-motion and the end state is waited for.
     function slowMotion(tab) {
         tab.reducedMotion = false;
-        Appearance.motion.duration = 1000;
+        tokens(1000, 1000, 1000, 1000);
+    }
+
+    // The live Appearance's durations: fast, default and slow spatial 350, 500 and 650, the effects
+    // token and every other one 200.
+    function liveMotion(tab) {
+        tab.reducedMotion = false;
+        tokens(350, 500, 650, 200);
+    }
+
+    // The named animation under `item`, read while it runs: its duration is what the motion takes.
+    function animation(item, name) {
+        const found = findChild(item, name);
+        verify(found !== null, "no animation named " + name);
+        return found;
+    }
+
+    // Region-sized moves take the spatial durations (Appearance.qml's animationCurves), not the 200 ms
+    // effects token: a page turn slides in over the default spatial duration and fades in over the fast
+    // one, the month left behind slides out over the fast one and is gone in half the slide; Today turns
+    // the same way; the title, the Next up line and the chips fade over the fast one; the popover grows
+    // over the default one and fades in over the fast one, and leaves over the fast one; opening the tab
+    // fades and rises it over the fast one and pops today's number over the fast one.
+    function test_motionTakesTheSpatialDurations() {
+        const rows = monthRows();
+        feed("ok", {
+            today: [rows[1], rows[0], rows[2]]
+        });
+        const tab = make(rows);
+        liveMotion(tab);
+        const curves = Appearance.animationCurves;
+        const grid = tab.monthView;
+        const turn = [["enterSlide", curves.expressiveDefaultSpatialDuration], ["enterFade", curves.expressiveFastSpatialDuration], ["leaveSlide", curves.expressiveFastSpatialDuration], ["leaveFade", curves.expressiveDefaultSpatialDuration / 2]];
+        for (const go of ["Next month", "Today"]) {
+            mouseClick(button(tab, go));
+            wait(50);
+            verify(animation(grid, "turn").running, go + " turns the page");
+            for (const [name, duration] of turn)
+                compare(animation(grid, name).duration, duration, go + ": " + name);
+            compare(animation(animation(tab, "titleFade"), "fade").duration, curves.expressiveFastSpatialDuration, go + ": the title's fade");
+            verify(animation(tab, "titleFade").running, go + ": the title is fading in");
+            tryVerify(() => !animation(tab, "titleFade").running, 3000);
+        }
+
+        mouseClick(cell(tab, "2026-12-01"));
+        const popover = tab.dayPopover;
+        wait(50);
+        verify(popover.scale < 1, "the popover is growing: " + popover.scale);
+        compare(animation(popover, "growScale").duration, curves.expressiveDefaultSpatialDuration);
+        compare(animation(popover, "growFade").duration, curves.expressiveFastSpatialDuration);
+        tryVerify(() => popover.opened, 3000);
+        keyClick(Qt.Key_Escape);
+        wait(50);
+        verify(popover.visible && popover.opacity < 1, "the popover is leaving: " + popover.opacity);
+        compare(animation(popover, "shrinkScale").duration, curves.expressiveFastSpatialDuration);
+        compare(animation(popover, "shrinkFade").duration, curves.expressiveFastSpatialDuration);
+        tryVerify(() => !popover.visible, 3000);
+
+        tab.shown = false;
+        tab.shown = true;
+        verify(animation(tab, "entrance").running, "the tab comes in");
+        compare(animation(animation(tab, "entrance"), "fade").duration, curves.expressiveFastSpatialDuration);
+        compare(animation(animation(tab, "entrance"), "rise").duration, curves.expressiveFastSpatialDuration);
+        verify(animation(grid, "todayPop").running, "today pops");
+        compare(animation(grid, "todayPop").duration, curves.expressiveFastSpatialDuration);
+        tryVerify(() => !animation(tab, "entrance").running && !animation(grid, "todayPop").running, 3000);
+
+        feed("ok", {
+            today: [rows[1], rows[0]],
+            upcoming: [rows[3]]
+        });
+        verify(animation(tab, "nextFade").running, "the Next up line fades in its new event");
+        compare(animation(animation(tab, "nextFade"), "fade").duration, curves.expressiveFastSpatialDuration);
+        tryVerify(() => !animation(tab, "nextFade").running, 3000);
+    }
+
+    // A chip that arrives with its month fades in over the fast spatial duration.
+    function test_chipFadeTakesTheFastSpatialDuration() {
+        const tab = make([]);
+        liveMotion(tab);
+        mouseClick(button(tab, "Next month"));
+        tryVerify(() => !animation(tab.monthView, "turn").running, 3000);
+        answerMonth([timed("9:0", "Invented launch", new Date(2027, 0, 12, 9, 0).getTime(), new Date(2027, 0, 12, 10, 0).getTime())]);
+        const fade = animation(liveCell(tab, "2027-01-12"), "chipFade");
+        verify(fade.running, "the chip fades in");
+        compare(fade.duration, Appearance.animationCurves.expressiveFastSpatialDuration);
     }
 
     function restX(item, within) {

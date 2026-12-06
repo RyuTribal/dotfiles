@@ -75,8 +75,17 @@ TestCase {
 
     // Gives the motion tokens the Weather tab reads a duration: 0 is the fake's own, motion off.
     function motion(ms) {
-        Appearance.animation.elementMoveFast.duration = ms;
-        Appearance.animation.elementMoveEnter.duration = ms;
+        tokens(ms, ms, ms, ms);
+    }
+
+    // The spatial durations (fast, default, slow) and every other token's.
+    function tokens(fast, standard, slow, others) {
+        Appearance.animationCurves.expressiveFastSpatialDuration = fast;
+        Appearance.animationCurves.expressiveDefaultSpatialDuration = standard;
+        Appearance.animationCurves.expressiveSlowSpatialDuration = slow;
+        Appearance.animationCurves.expressiveEffectsDuration = others;
+        Appearance.animation.elementMoveFast.duration = others;
+        Appearance.animation.elementMoveEnter.duration = others;
     }
 
     // A tab coming into view with every token at a second, so a sample soon after lands mid-motion.
@@ -736,5 +745,50 @@ TestCase {
         weatherFrame("ok", runningData());
         wait(150);
         compare(named(made, "relocateIcon").rotation, 0);
+    }
+
+    // The named animation under `item`, read while it runs.
+    function animation(item, name) {
+        const found = findChild(item, name);
+        verify(found !== null, "no animation named " + name);
+        return found;
+    }
+
+    // Coming into view is a region-sized move on the spatial durations (the live 350, 500 and 650; every
+    // other token 200): the reading and each tile rise and fade over the default one, the tiles 80 ms
+    // apart; the daylight bar fills over the slow one; a changed value fades over the fast one.
+    function test_tabMotionTakesTheSpatialDurations() {
+        Backend.now = 1792941720000 - 71 * 60000;
+        const made = tab();
+        made.reducedMotion = false;
+        tokens(350, 500, 650, 200);
+        made.shown = true;
+        const curves = Appearance.animationCurves;
+        const reading = animation(made, "nowIn");
+        verify(reading.running, "the reading comes in");
+        compare(animation(reading, "fade").duration, curves.expressiveDefaultSpatialDuration);
+        compare(animation(reading, "rise").duration, curves.expressiveDefaultSpatialDuration);
+        const cards = tiles(made);
+        compare(cards.length, 6);
+        for (const card of cards) {
+            const rise = animation(card, "tileIn");
+            verify(rise.running, card.title + " comes in");
+            compare(animation(rise, "fade").duration, curves.expressiveDefaultSpatialDuration, card.title);
+            compare(animation(rise, "rise").duration, curves.expressiveDefaultSpatialDuration, card.title);
+            compare(rise.delay, 80 * (cards.indexOf(card) + 1), card.title + " waits its turn");
+        }
+        const fill = animation(made, "daylightFillMotion");
+        verify(fill.running, "the daylight bar fills");
+        compare(fill.duration, curves.expressiveSlowSpatialDuration);
+        tryVerify(() => !fill.running && cards.every(card => !animation(card, "tileIn").running), 3000);
+        const changed = exampleData("geoclue");
+        changed.current.temp = 12.4;
+        changed.current.humidity_pct = 70;
+        weatherFrame("ok", changed);
+        verify(animation(made, "tempFade").running, "the temperature fades in");
+        compare(animation(animation(made, "tempFade"), "fade").duration, curves.expressiveFastSpatialDuration);
+        const humidity = animation(cards.find(card => card.title === "Humidity"), "valueFade");
+        verify(humidity.running, "the humidity fades in");
+        compare(animation(humidity, "fade").duration, curves.expressiveFastSpatialDuration);
     }
 }

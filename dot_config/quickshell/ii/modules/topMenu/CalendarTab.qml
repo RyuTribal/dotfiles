@@ -303,6 +303,7 @@ Item {
     // Opening the tab: its content fades and rises into place.
     Appear {
         id: entrance
+        objectName: "entrance"
         target: area
         reduced: root.reducedMotion
     }
@@ -341,6 +342,7 @@ Item {
 
                     Appear {
                         id: titleFade
+                        objectName: "titleFade"
                         target: heading
                         distance: 0
                         reduced: root.reducedMotion
@@ -414,6 +416,7 @@ Item {
 
                         Appear {
                             id: nextFade
+                            objectName: "nextFade"
                             target: nextContent
                             distance: 0
                             reduced: root.reducedMotion

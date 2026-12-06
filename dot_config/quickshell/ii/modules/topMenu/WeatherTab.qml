@@ -22,7 +22,7 @@ Item {
     // How much of the daylight bar's value is drawn: 1 at rest, from 0 while it fills.
     property real _fill: 1
     // The gap between one tile starting to rise and the next.
-    readonly property int _stagger: 30
+    readonly property int _stagger: 80
     readonly property bool off: !Weather.enabled && Weather.status !== "waiting"
     readonly property bool bodyShown: !off && !Weather.loading
     readonly property var daylight: Weather.daylight
@@ -40,11 +40,12 @@ Item {
 
     NumberAnimation {
         id: daylightFill
+        objectName: "daylightFillMotion"
         target: root
         property: "_fill"
         from: 0
         to: 1
-        duration: Appearance.animation.elementMoveEnter.duration
+        duration: Appearance.animationCurves.expressiveSlowSpatialDuration
         easing.type: Appearance.animation.elementMoveEnter.type
         easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
     }
@@ -102,7 +103,9 @@ Item {
 
                 Appear {
                     id: nowIn
+                    objectName: "nowIn"
                     target: nowPanel
+                    duration: Appearance.animationCurves.expressiveDefaultSpatialDuration
                     reduced: root.reducedMotion
                 }
                 Connections {
@@ -236,6 +239,7 @@ Item {
 
                                 Appear {
                                     id: tempFade
+                                    objectName: "tempFade"
                                     target: temp
                                     distance: 0
                                     reduced: root.reducedMotion
@@ -367,12 +371,15 @@ Item {
 
                             Appear {
                                 id: tileIn
+                                objectName: "tileIn"
                                 target: tile
                                 delay: root._stagger * (tile.index + 1)
+                                duration: Appearance.animationCurves.expressiveDefaultSpatialDuration
                                 reduced: root.reducedMotion
                             }
                             Appear {
                                 id: valueFade
+                                objectName: "valueFade"
                                 target: tile.valueItem
                                 distance: 0
                                 reduced: root.reducedMotion

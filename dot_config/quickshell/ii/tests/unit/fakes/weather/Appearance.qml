@@ -76,5 +76,9 @@ QtObject {
     }
     property QtObject animationCurves: QtObject {
         property list<real> standardDecel: [0, 0, 0, 1, 1, 1]
+        property real expressiveFastSpatialDuration: 0
+        property real expressiveDefaultSpatialDuration: 0
+        property real expressiveSlowSpatialDuration: 0
+        property real expressiveEffectsDuration: 0
     }
 }

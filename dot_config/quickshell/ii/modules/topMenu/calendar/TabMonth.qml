@@ -267,11 +267,12 @@ Item {
 
                         NumberAnimation {
                             id: chipFade
+                            objectName: "chipFade"
                             target: chip.item
                             property: "opacity"
                             from: 0
                             to: 1
-                            duration: Appearance.animation.elementMoveFast.duration
+                            duration: Appearance.animationCurves.expressiveFastSpatialDuration
                             easing.type: Appearance.animation.elementMoveFast.type
                             easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
                         }
@@ -289,60 +290,68 @@ Item {
         }
     }
 
-    // The page turn: the month left behind slides out with the shell's elementMoveExit, the new one
-    // enters from the side of travel with elementMoveEnter and fades in with elementMoveFast.
+    // The page turn, a region-sized move on the shell's spatial durations: the new month enters from the
+    // side of travel over the default spatial duration on elementMoveEnter's curve and fades in over the
+    // fast one; the month left behind slides out over the fast one on elementMoveExit's curve.
     ParallelAnimation {
         id: turn
+        objectName: "turn"
 
         property Item from: null
         property Item to: null
         property real distance: 0
 
         // The month left behind is gone in the first half of the turn, so two grids never sit on top
-        // of each other for long: elementMoveFast's curve, which starts fast, over half its time.
+        // of each other for long: elementMoveFast's curve, which starts fast, over half the entering slide.
         NumberAnimation {
+            objectName: "leaveFade"
             target: turn.from
             property: "opacity"
             to: 0
-            duration: Appearance.animation.elementMoveFast.duration / 2
+            duration: Appearance.animationCurves.expressiveDefaultSpatialDuration / 2
             easing.type: Appearance.animation.elementMoveFast.type
             easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
         }
         NumberAnimation {
+            objectName: "leaveSlide"
             target: turn.from?.shift ?? null
             property: "x"
             to: -turn.distance
-            duration: Appearance.animation.elementMoveExit.duration
+            duration: Appearance.animationCurves.expressiveFastSpatialDuration
             easing.type: Appearance.animation.elementMoveExit.type
             easing.bezierCurve: Appearance.animation.elementMoveExit.bezierCurve
         }
         NumberAnimation {
+            objectName: "enterFade"
             target: turn.to
             property: "opacity"
             from: 0
             to: 1
-            duration: Appearance.animation.elementMoveFast.duration
+            duration: Appearance.animationCurves.expressiveFastSpatialDuration
             easing.type: Appearance.animation.elementMoveFast.type
             easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
         }
         NumberAnimation {
+            objectName: "enterSlide"
             target: turn.to?.shift ?? null
             property: "x"
             from: turn.distance
             to: 0
-            duration: Appearance.animation.elementMoveEnter.duration
+            duration: Appearance.animationCurves.expressiveDefaultSpatialDuration
             easing.type: Appearance.animation.elementMoveEnter.type
             easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
         }
     }
 
+    // On clickBounce's curve, the fast spatial one, over its own duration.
     NumberAnimation {
         id: todayPop
+        objectName: "todayPop"
         target: root
         property: "_todayScale"
         from: 0.6
         to: 1
-        duration: Appearance.animation.clickBounce.duration
+        duration: Appearance.animationCurves.expressiveFastSpatialDuration
         easing.type: Appearance.animation.clickBounce.type
         easing.bezierCurve: Appearance.animation.clickBounce.bezierCurve
     }

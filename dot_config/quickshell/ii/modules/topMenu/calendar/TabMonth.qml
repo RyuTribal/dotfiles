@@ -289,8 +289,8 @@ Item {
         }
     }
 
-    // The page turn: the month left behind leaves with the shell's elementMoveExit, the new one enters
-    // from the side of travel with elementMoveEnter and fades in with elementMoveFast.
+    // The page turn: the month left behind slides out with the shell's elementMoveExit, the new one
+    // enters from the side of travel with elementMoveEnter and fades in with elementMoveFast.
     ParallelAnimation {
         id: turn
 
@@ -298,13 +298,15 @@ Item {
         property Item to: null
         property real distance: 0
 
+        // The month left behind is gone in the first half of the turn, so two grids never sit on top
+        // of each other for long: elementMoveFast's curve, which starts fast, over half its time.
         NumberAnimation {
             target: turn.from
             property: "opacity"
             to: 0
-            duration: Appearance.animation.elementMoveExit.duration
-            easing.type: Appearance.animation.elementMoveExit.type
-            easing.bezierCurve: Appearance.animation.elementMoveExit.bezierCurve
+            duration: Appearance.animation.elementMoveFast.duration / 2
+            easing.type: Appearance.animation.elementMoveFast.type
+            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
         }
         NumberAnimation {
             target: turn.from?.shift ?? null

@@ -63,6 +63,18 @@ Item {
         }
     }
 
+    // A tab picked while the menu is closed (a bar pill, openTab) sets the SwipeView's index before
+    // its window is shown, and its ListView does not move there until a page relayouts: the first open
+    // after start showed Media under a selected Calendar or Weather (cutover 17 crops). Opening puts
+    // the view at its index.
+    Connections {
+        target: GlobalStates
+        function onTopMenuOpenChanged() {
+            if (GlobalStates.topMenuOpen)
+                Qt.callLater(() => (swipeView.contentItem as ListView).positionViewAtIndex(swipeView.currentIndex, ListView.Beginning));
+        }
+    }
+
     function focusActiveItem() {
         swipeView.currentItem.forceActiveFocus();
     }

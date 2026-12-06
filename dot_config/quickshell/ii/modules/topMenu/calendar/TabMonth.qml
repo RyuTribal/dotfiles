@@ -27,7 +27,7 @@ Item {
     property var pageRows: [[], [], []]
     property int activeIndex: 0
     property bool reducedMotion: false
-    readonly property alias pageMonths: pager.pageMonths
+    readonly property alias pageDays: pager.pageDays
     readonly property alias shownPage: pager.shownPage
     readonly property alias grid: grid
     readonly property Repeater cells: pager.shownContent?.cells ?? null
@@ -42,7 +42,7 @@ Item {
     signal opened(int index)
     signal pageRequested(int step)
 
-    // Turns one page toward the month `change` moves to (MonthPager.turnPage).
+    // Turns one page toward the month `change` moves to (PeriodPager.turnPage).
     function turnPage(step, change) {
         pager.turnPage(step, change);
     }
@@ -63,8 +63,9 @@ Item {
     }
 
     function cellLabel(index) {
-        const count = (pager.shownMonthPage?.byDay[index] ?? []).length;
-        const date = CalendarText.dateText(pager.shownMonthPage?.days[index] ?? "", Translation.tr);
+        const page = pager.shownContent;
+        const count = (page?.byDay[index] ?? []).length;
+        const date = CalendarText.dateText(page?.days[index] ?? "", Translation.tr);
         return count === 0 ? CalendarText.fill(Translation.tr("%1, free"), [date]) : CalendarText.fill(Translation.tr("%1 on %2"), [countText(count), date]);
     }
 
@@ -98,13 +99,14 @@ Item {
 
     // The month's pages, on the top menu's own paging, so a turn is its tab switch. The arrows, the wheel
     // and Today turn it.
-    MonthPager {
+    PeriodPager {
         id: pager
+        period: "month"
         anchors.top: weekdays.bottom
         anchors.topMargin: 4
         anchors.bottom: parent.bottom
         width: parent.width
-        shownMonth: root.shownMonth
+        shownDay: root.shownMonth
         pageRows: root.pageRows
         reducedMotion: root.reducedMotion
         pageDelegate: tabPage
@@ -117,11 +119,11 @@ Item {
         Item {
             id: page
 
-            required property MonthPager.MonthPage monthPage
-            readonly property bool current: monthPage.current
-            readonly property string month: monthPage.month
-            readonly property var days: monthPage.days
-            readonly property var byDay: monthPage.byDay
+            required property PeriodPager.PeriodPage periodPage
+            readonly property bool current: periodPage.current
+            readonly property string month: periodPage.day
+            readonly property var days: periodPage.range === null ? [] : Days.daysFrom(CalendarText.dayOf(periodPage.range.from), 42)
+            readonly property var byDay: periodPage.range === null ? [] : Days.rowsByDay(days, periodPage.rows, periodPage.range.from, periodPage.range.to)
             readonly property alias cells: cells
 
             anchors.fill: parent

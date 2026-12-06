@@ -10,27 +10,36 @@ Item {
     id: root
 
     property string day: ""
-    property var rows: []
-    property bool known: true // the rows are the range's answer (CalendarBody.rowsKnown)
-    property int total: 0
     property var feeds: ({})
     property string nextId: ""
     property string today: ""
     property double now: Backend.now
+    // The rows of each page's days, by page (Calendar.windowPages' items), whether they are its range's
+    // answer (CalendarBody.pageKnown), and how many its range holds, of which the rows are the first.
+    property var pageRows: [[], [], []]
+    property var pageKnown: [true, true, true]
+    property var pageTotals: [0, 0, 0]
+    property bool reducedMotion: false
     readonly property int spanDays: 90
-    readonly property bool more: rows.length < total
-    readonly property string lastDay: more && rows.length > 0 ? CalendarText.dayOf(rows[rows.length - 1].start_at) : Days.shiftDay(day, spanDays - 1)
-    // Without an answer for the range, no week is known to be free: no gap line and no empty state.
-    readonly property var entries: known ? entriesOf(rows, day, lastDay, today, now) : []
-    readonly property bool empty: known && rows.length === 0 && !more
-    readonly property alias list: list
+    readonly property alias pageDays: pager.pageDays
+    readonly property alias shownPage: pager.shownPage
+    // The shown page, its entries and its list.
+    readonly property AgendaPage shown: pager.shownContent as AgendaPage
+    readonly property var entries: shown?.entries ?? []
+    readonly property bool empty: shown?.empty ?? false
+    readonly property ListView list: shown?.list ?? null
 
-    signal moreRequested
+    signal moreRequested(int page)
     signal rowOpened(var row, Item opener)
     signal rowTicked(var row)
     signal rowReadOnly(var row)
 
-    function entriesOf(rows, first, last, today, now) {
+    // Turns one page toward the days `change` moves to (PeriodPager.turnPage).
+    function turnPage(step, change) {
+        pager.turnPage(step, change);
+    }
+
+    function entriesOf(rows, first, last, today, now, more) {
         const range = CalendarText.rangeOf("agenda", first);
         const byDay = {};
         for (const row of rows) {
@@ -87,11 +96,12 @@ Item {
         return list;
     }
 
+    // The entry of the shown page's list that holds the focus, or -1.
     function focusedIndex() {
-        let item = list.Window.activeFocusItem;
+        let item = root.Window.activeFocusItem;
         while (item !== null && item.entryIndex === undefined)
             item = item.parent;
-        return item === null ? -1 : item.entryIndex;
+        return item === null || list === null || item.ListView.view !== list ? -1 : item.entryIndex;
     }
 
     function focusEntry(index) {
@@ -100,6 +110,8 @@ Item {
     }
 
     function focusFirstRow() {
+        if (list === null)
+            return false;
         const index = entries.findIndex(entry => entry.kind === "row" && entry.row.start_at >= Days.startOf(today));
         const first = index >= 0 ? index : entries.findIndex(entry => entry.kind === "row");
         if (first >= 0)
@@ -143,114 +155,177 @@ Item {
         return true;
     }
 
-    EmptyState {
-        anchors.centerIn: parent
-        width: Math.min(parent.width, 560)
-        visible: root.empty
-        icon: "event_available"
-        text: Translation.tr("Nothing planned in the next %1 days. Press c to add an event.").arg(root.spanDays)
+    // The agenda's pages, each its days, on the top menu's own paging, so a turn here is its tab switch.
+    PeriodPager {
+        id: pager
+        anchors.fill: parent
+        period: "agenda"
+        shownDay: root.day
+        pageRows: root.pageRows
+        pageKnown: root.pageKnown
+        reducedMotion: root.reducedMotion
+        pageDelegate: agendaPage
     }
 
-    StyledListView {
-        id: list
+    // A page: its days' entries, or its empty state. A page given other days starts at their top.
+    Component {
+        id: agendaPage
+
+        AgendaPage {}
+    }
+
+    component AgendaPage: Item {
+        id: page
+
+        required property PeriodPager.PeriodPage periodPage
+        readonly property string day: periodPage.day
+        readonly property var rows: periodPage.rows
+        readonly property bool known: periodPage.known
+        // How many rows the range holds, and the time: held, as the rows are, while the pages turn.
+        property int total: 0
+        property double now: root.now
+        readonly property bool more: rows.length < total
+        readonly property string lastDay: day === "" ? "" : more && rows.length > 0 ? CalendarText.dayOf(rows[rows.length - 1].start_at) : Days.shiftDay(day, root.spanDays - 1)
+        // Without an answer for the range, no week is known to be free: no gap line and no empty state.
+        readonly property var entries: known && day !== "" ? root.entriesOf(rows, day, lastDay, root.today, now, more) : []
+        readonly property bool empty: known && rows.length === 0 && !more
+        readonly property alias list: list
+
         anchors.fill: parent
-        visible: !root.empty
-        clip: true
-        currentIndex: -1
-        spacing: 4
-        popin: false
-        animateAppearance: false
-        model: RowModel {
-            rows: root.entries
+        onDayChanged: list.positionViewAtBeginning()
+
+        Binding on total {
+            when: !pager.turning
+            value: root.pageTotals[page.periodPage.index] ?? 0
+            restoreMode: Binding.RestoreNone
         }
-        Keys.onPressed: event => {
-            if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier)) && root.move(event.key))
-                event.accepted = true;
+        Binding on now {
+            when: !pager.turning
+            value: root.now
+            restoreMode: Binding.RestoreNone
         }
-        delegate: Item {
-            id: entry
 
-            required property var modelData
-            required property int index
-            readonly property int entryIndex: index
-            readonly property var row: modelData.kind === "row" ? modelData.row : undefined
+        EmptyState {
+            anchors.centerIn: parent
+            width: Math.min(parent.width, 560)
+            visible: page.empty
+            icon: "event_available"
+            text: Translation.tr("Nothing planned in the next %1 days. Press c to add an event.").arg(root.spanDays)
+        }
 
-            function takeFocus() {
-                loader.item?.titleButton?.forceActiveFocus();
+        StyledListView {
+            id: list
+            anchors.fill: parent
+            visible: !page.empty
+            clip: true
+            currentIndex: -1
+            spacing: 4
+            popin: false
+            animateAppearance: false
+            model: RowModel {
+                rows: page.entries
             }
-
-            width: list.width
-            implicitHeight: loader.implicitHeight
-
-            Loader {
-                id: loader
-                width: parent.width
-                sourceComponent: ({
-                        day: dayHeading,
-                        row: rowItem,
-                        gap: gapLine,
-                        now: nowLine,
-                        fold: foldLine
-                    })[entry.modelData.kind]
+            Keys.onPressed: event => {
+                if (!(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier)) && root.move(event.key))
+                    event.accepted = true;
             }
+            delegate: Item {
+                id: entry
 
-            Component {
-                id: dayHeading
-                StyledText {
-                    topPadding: 8
-                    text: entry.modelData.text
-                    font.weight: Font.Medium
-                    Accessible.role: Accessible.Heading
+                required property var modelData
+                required property int index
+                readonly property int entryIndex: index
+                readonly property var row: modelData.kind === "row" ? modelData.row : undefined
+
+                function takeFocus() {
+                    loader.item?.titleButton?.forceActiveFocus();
                 }
-            }
-            Component {
-                id: rowItem
-                CalendarRow {
-                    id: calendarRow
-                    row: entry.modelData.row
-                    feed: entry.modelData.row.feed === null ? null : root.feeds[entry.modelData.row.feed] ?? null
-                    next: entry.modelData.row.id === root.nextId
-                    now: root.now
-                    onOpenRequested: row => root.rowOpened(row, calendarRow.titleButton)
-                    onTickRequested: row => root.rowTicked(row)
-                    onReadOnlyRequested: row => root.rowReadOnly(row)
+
+                width: list.width
+                implicitHeight: loader.implicitHeight
+
+                Loader {
+                    id: loader
+                    width: parent.width
+                    sourceComponent: ({
+                            day: dayHeading,
+                            row: rowItem,
+                            gap: gapLine,
+                            now: nowLine,
+                            fold: foldLine
+                        })[entry.modelData.kind]
                 }
-            }
-            Component {
-                id: gapLine
-                StyledText {
-                    text: entry.modelData.text
-                    color: Appearance.colors.colSubtext
-                }
-            }
-            Component {
-                id: nowLine
-                Item {
-                    implicitHeight: 6
-                    Accessible.role: Accessible.Separator
-                    Accessible.name: Translation.tr("now")
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width
-                        height: 2
-                        color: Appearance.colors.colPrimary
-                    }
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 8
-                        height: 8
-                        radius: 4
-                        color: Appearance.colors.colPrimary
+
+                Component {
+                    id: dayHeading
+                    StyledText {
+                        topPadding: 8
+                        text: entry.modelData.text
+                        font.weight: Font.Medium
+                        Accessible.role: Accessible.Heading
                     }
                 }
-            }
-            Component {
-                id: foldLine
-                FoldLine {
-                    text: entry.modelData.text
-                    actionText: root.more ? Translation.tr("Show later days") : ""
-                    expandable: false
-                    onActivated: root.moreRequested()
+                Component {
+                    id: rowItem
+                    CalendarRow {
+                        id: calendarRow
+                        row: entry.modelData.row
+                        feed: entry.modelData.row.feed === null ? null : root.feeds[entry.modelData.row.feed] ?? null
+                        next: entry.modelData.row.id === root.nextId
+                        now: page.now
+                        onOpenRequested: row => {
+                            pager.settle();
+                            root.rowOpened(row, calendarRow.titleButton);
+                        }
+                        onTickRequested: row => {
+                            pager.settle();
+                            root.rowTicked(row);
+                        }
+                        onReadOnlyRequested: row => {
+                            pager.settle();
+                            root.rowReadOnly(row);
+                        }
+                    }
+                }
+                Component {
+                    id: gapLine
+                    StyledText {
+                        text: entry.modelData.text
+                        color: Appearance.colors.colSubtext
+                    }
+                }
+                Component {
+                    id: nowLine
+                    Item {
+                        implicitHeight: 6
+                        Accessible.role: Accessible.Separator
+                        Accessible.name: Translation.tr("now")
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            height: 2
+                            color: Appearance.colors.colPrimary
+                        }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 8
+                            height: 8
+                            radius: 4
+                            color: Appearance.colors.colPrimary
+                        }
+                    }
+                }
+                Component {
+                    id: foldLine
+                    FoldLine {
+                        text: entry.modelData.text
+                        actionText: page.more ? Translation.tr("Show later days") : ""
+                        expandable: false
+                        onActivated: {
+                            pager.settle();
+                            root.moreRequested(page.periodPage.index);
+                        }
+                    }
                 }
             }
         }

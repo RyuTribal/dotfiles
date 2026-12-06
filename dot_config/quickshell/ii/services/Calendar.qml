@@ -43,13 +43,14 @@ Singleton {
     readonly property var matchesRev: _data?.matches.rev ?? null
 
     // The views' switches: each list asks calendar.list only while its switch is on.
-    property var range: null // {from, to} in ms, CalendarText.rangeOf(view, day); null while no view shows it
-    // The three month pages (MonthPager) of the top menu's Calendar tab and of the window's Month view,
-    // by page: CalendarText.rangeOf("month", day) of each page's month, null for none and for all while
-    // the view does not show. Lists of their own, so no view moves another's range; a turn moves pages,
-    // so each list keeps its month and only a page given a new month asks again.
+    // The three pages (PeriodPager) of the top menu's Calendar tab and of the window's shown view, by
+    // page: CalendarText.rangeOf(view, day) of each page's period, null for none and for all while the
+    // view does not show. Lists of their own, so no view moves another's range; a turn moves pages, so
+    // each list keeps its period and only a page given a new one asks again.
     property var tabRanges: [null, null, null]
-    property var windowMonthRanges: [null, null, null]
+    property var windowPageRanges: [null, null, null]
+    // The window's pages take every page of rows, but the Agenda's, which asks for more as it is read.
+    property bool windowPagesWhole: true
     property bool undatedShown: false
     property string matchQuery: ""
 
@@ -73,46 +74,43 @@ Singleton {
             feeds: _noRows
         })
 
-    readonly property BackendList occurrences: BackendList {
-        method: "calendar.list"
-        collection: "occurrences"
-        args: root.range === null ? ({}) : ({
-                from: root.range.from,
-                to: root.range.to
-            })
-        collectionRev: root.occurrencesRev
-        active: root.range !== null
-    }
-
-    readonly property list<MonthList> tabMonths: [
-        MonthList {
+    readonly property list<PageList> tabMonths: [
+        PageList {
             range: root.tabRanges[0]
         },
-        MonthList {
+        PageList {
             range: root.tabRanges[1]
         },
-        MonthList {
+        PageList {
             range: root.tabRanges[2]
         }
     ]
-    readonly property list<MonthList> windowMonths: [
-        MonthList {
-            range: root.windowMonthRanges[0]
+    readonly property list<PageList> windowPages: [
+        PageList {
+            range: root.windowPageRanges[0]
+            whole: root.windowPagesWhole
         },
-        MonthList {
-            range: root.windowMonthRanges[1]
+        PageList {
+            range: root.windowPageRanges[1]
+            whole: root.windowPagesWhole
         },
-        MonthList {
-            range: root.windowMonthRanges[2]
+        PageList {
+            range: root.windowPageRanges[2]
+            whole: root.windowPagesWhole
         }
     ]
 
-    // A month page's list. A month grid counts every row of a day, so it takes every page. Its range is
-    // read as two numbers, so a new ranges array that keeps the page's month asks nothing again.
-    component MonthList: BackendList {
+    // A page's list. A month grid counts every row of a day and a week draws every one, so a whole list
+    // takes every page. Its range is read as two numbers, so a new ranges array that keeps the page's
+    // period asks nothing again. Its rows are the range's answer (`known`) once a reply for the range
+    // has come and the last request was answered.
+    component PageList: BackendList {
         property var range: null
+        property bool whole: true
         readonly property double from: range?.from ?? -1
         readonly property double to: range?.to ?? -1
+        readonly property bool known: errorCode === "" && answered === from + "/" + to
+        property string answered: ""
 
         method: "calendar.list"
         collection: "occurrences"
@@ -123,7 +121,8 @@ Singleton {
         collectionRev: root.occurrencesRev
         active: from >= 0
         onItemsChanged: {
-            if (items.length < total)
+            answered = from + "/" + to;
+            if (whole && items.length < total)
                 Qt.callLater(fetchMore);
         }
     }

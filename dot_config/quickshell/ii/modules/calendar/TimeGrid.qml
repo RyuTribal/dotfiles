@@ -113,6 +113,7 @@ Item {
     }
 
     Rectangle {
+        objectName: "nowLine"
         visible: root.todayIndex >= 0
         x: root.todayIndex * root.dayWidth
         y: root.nowMinutes / 60 * root.hourHeight - 1

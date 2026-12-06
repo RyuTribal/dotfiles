@@ -515,14 +515,14 @@ TestCase {
         frames(() => offset(liveCell(tab, "2027-01-12"), tab));
         wait(0);
         compare(askedFrom().slice(3), [grid(2027, 1, 1)], "the turn to January asks only for February");
-        Calendar.range = null;
+        Calendar.windowPageRanges = [null, null, null];
         tab.shown = false;
         compare(Calendar.tabRanges, [null, null, null]);
         compare(Calendar.tabMonths.filter(list => list.active).length, 0);
-        compare(Calendar.range, null, "the window's range stays its own");
+        compare(Calendar.windowPageRanges, [null, null, null], "the window's ranges stay their own");
         tab.shown = true;
         compare(Calendar.tabRanges.filter(range => range !== null).length, 3);
-        compare(Calendar.range, null);
+        compare(Calendar.windowPageRanges, [null, null, null]);
     }
 
     function test_addFieldPreviewComesFromParse() {
@@ -927,7 +927,7 @@ TestCase {
     // The month turn is the top menu's tab switch: started together, the month's page and the tab's page
     // both move through the middle and take as long, on the same
     // page move read from both views as they run. The month starts at most two frames later: its slide
-    // waits for the frame with the turn's changes to be on screen (MonthPager).
+    // waits for the frame with the turn's changes to be on screen (PeriodPager).
     function test_monthTurnMovesAsTheTabSwitch() {
         const menu = createTemporaryObject(menuComponent, tc);
         verify(menu !== null);

@@ -199,7 +199,7 @@ TestCase {
         compare(service.occurrencesRev, null);
         compare(service.undatedRev, null);
         compare(service.matchesRev, null);
-        compare(service.occurrences.items, []);
+        compare(service.windowPages.map(list => list.items), [[], [], []]);
         compare(service.undatedOpen.items, []);
         compare(service.undatedDone.items, []);
         compare(service.matches.items, []);
@@ -279,7 +279,7 @@ TestCase {
         }));
         wait(0);
         compare(listCalls().length, 0);
-        service.range = range;
+        service.windowPageRanges = [null, range, null];
         tryCompare(Backend.calls, "length", 1);
         compare(listCalls()[0].args, {
             collection: "occurrences",
@@ -295,9 +295,9 @@ TestCase {
             end_at: row.from + 1800000
         });
         answerList(listCalls()[0], 4, [chip]);
-        compare(service.occurrences.items.map(item => item.id), [chip.id]);
+        compare(service.windowPages[1].items.map(item => item.id), [chip.id]);
 
-        service.range = null;
+        service.windowPageRanges = [null, null, null];
         wait(0);
         compare(listCalls().length, 1);
     }
@@ -366,7 +366,7 @@ TestCase {
             }
         }));
         service.undatedShown = true;
-        service.range = CalendarText.rangeOf("week", "2026-12-03");
+        service.windowPageRanges = [null, CalendarText.rangeOf("week", "2026-12-03"), null];
         tryCompare(Backend.calls, "length", 3);
         for (const call of listCalls())
             answerList(call, call.args.collection === "undated" ? 5 : 3, []);
@@ -626,7 +626,7 @@ TestCase {
     function test_callsSendExactArgsLists() {
         const service = make();
         feedFrame(service, "ok", Frames.data());
-        service.range = CalendarText.rangeOf("agenda", "2026-12-03");
+        service.windowPageRanges = [null, CalendarText.rangeOf("agenda", "2026-12-03"), null];
         service.undatedShown = true;
         service.matchQuery = "x".repeat(250);
         tryCompare(Backend.calls, "length", 4);

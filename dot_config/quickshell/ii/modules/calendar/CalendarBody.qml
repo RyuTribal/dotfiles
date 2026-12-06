@@ -34,15 +34,14 @@ FocusScope {
         byId[feed.id] = feed;
         return byId;
     }, {})
-    // The shown range's list: the Month view's shown page has a list of its own (Calendar.windowMonths).
-    readonly property BackendList shownList: view === "month" ? Calendar.windowMonths[monthView.shownPage] : Calendar.occurrences
-    readonly property var rows: shownList.items.filter(row => !hidden[row.feed ?? "local"])
-    // The views' rows are the shown range's answer only while the list's last request was answered: a
-    // range asked for while axon is down has none, which is not "nothing planned".
-    readonly property bool rowsKnown: shownList.errorCode === ""
+    // The shown view's pages, each with a list of its own (Calendar.windowPages): their rows, and whether
+    // they are their range's answer. A range asked for while axon is down, or whose reply has not come,
+    // has none, which is not "nothing planned".
+    readonly property var pageRows: Calendar.windowPages.map(list => list.items.filter(row => !hidden[row.feed ?? "local"]))
+    readonly property var pageKnown: Calendar.windowPages.map(list => list.known)
+    readonly property var noPages: [[], [], []]
     readonly property var nextRow: Days.nextRow(Calendar.today, Calendar.upcoming, Backend.now)
     readonly property string nextId: nextRow?.id ?? ""
-    readonly property var wantedRange: shown && hasViews && view !== "month" ? CalendarText.rangeOf(view, day) : null
     readonly property var statusLines: statusLinesOf()
     readonly property string title: titleOf()
     readonly property string unit: ({
@@ -198,13 +197,13 @@ FocusScope {
         show(view, today, new Date(Backend.now).getHours(), true);
     }
 
-    // In the Month view a move to another month turns one page toward it, unless `still`, as on arriving.
+    // A move to another period of the view shown turns one page toward it, unless `still`, as on arriving.
     function show(view, day, hour, still) {
         clearFlash();
-        const turn = !still && shown && view === "month" && root.view === "month" ? CalendarText.rangeOf("month", day).from - CalendarText.rangeOf("month", root.day).from : 0;
+        const turn = !still && shown && view === root.view ? CalendarText.rangeOf(view, day).from - CalendarText.rangeOf(view, root.day).from : 0;
         root.view = view;
         if (turn !== 0)
-            monthView.turnPage(turn, () => root.day = day);
+            currentView.turnPage(turn, () => root.day = day);
         else
             root.day = day;
         if (view === "week")
@@ -245,17 +244,18 @@ FocusScope {
         show(view, root.day, weekView.activeHour);
     }
 
+    // Focus in the Agenda's page goes with the page the turn brings.
     function page(step) {
         clearFlash();
         const to = Days.page(view, day, step);
-        if (view === "month")
-            monthView.turnPage(step, () => day = to);
-        else
-            day = to;
+        const agendaFocused = view === "agenda" && agendaView.focusedIndex() >= 0;
+        currentView.turnPage(step, () => day = to);
         if (view === "week")
             weekView.show(Days.shiftDay(Days.mondayOf(day), weekView.activeIndex), weekView.activeHour);
         else if (view === "month")
             monthView.show(Days.shiftDay(Days.firstDayOf("month", day), monthView.activeIndex));
+        else if (agendaFocused && !agendaView.focusFirstRow())
+            root.forceActiveFocus();
     }
 
     function toggleMuted() {
@@ -450,22 +450,28 @@ FocusScope {
         return false;
     }
 
-    onWantedRangeChanged: Calendar.range = wantedRange
-    onViewChanged: _askMonths()
+    onViewChanged: _askPages()
 
-    // The Month view's pages while it shows: the month shown and the months either side, asked ahead.
-    function _askMonths() {
-        Calendar.windowMonthRanges = (monthView.pageMonths ?? ["", "", ""]).map(day => shown && hasViews && view === "month" && day !== "" ? CalendarText.rangeOf("month", day) : null);
+    // The shown view's pages while the window shows: the period shown and the periods either side, asked
+    // ahead. The view is named, not read from currentView: on a switch this runs before that follows.
+    function _askPages() {
+        const days = ({
+                week: weekView,
+                month: monthView,
+                agenda: agendaView
+            })[view]?.pageDays ?? ["", "", ""];
+        Calendar.windowPagesWhole = view !== "agenda";
+        Calendar.windowPageRanges = days.map(day => shown && hasViews && day !== "" ? CalendarText.rangeOf(view, day) : null);
     }
     onShownChanged: {
-        _askMonths();
+        _askPages();
         Calendar.undatedShown = shown && hasViews && (rightShown || narrow);
         if (!shown)
             closeDialogs();
     }
     onRightShownChanged: Calendar.undatedShown = shown && hasViews && (rightShown || narrow)
     onHasViewsChanged: {
-        _askMonths();
+        _askPages();
         Calendar.undatedShown = shown && hasViews && (rightShown || narrow);
     }
     onNarrowChanged: {
@@ -474,12 +480,10 @@ FocusScope {
     }
     Component.onCompleted: {
         handledSeq.value = Calendar.openSeq;
-        Calendar.range = wantedRange;
-        _askMonths();
+        _askPages();
     }
     Component.onDestruction: {
-        Calendar.range = null;
-        Calendar.windowMonthRanges = [null, null, null];
+        Calendar.windowPageRanges = [null, null, null];
         Calendar.undatedShown = false;
     }
 
@@ -516,14 +520,6 @@ FocusScope {
         function onOpenSeqChanged() {
             if (root.shown)
                 root.arrive();
-        }
-    }
-
-    Connections {
-        target: Calendar.occurrences
-        function onItemsChanged() {
-            if (root.view !== "agenda" && Calendar.occurrences.items.length < Calendar.occurrences.total)
-                Qt.callLater(() => Calendar.occurrences.fetchMore());
         }
     }
 
@@ -871,8 +867,10 @@ FocusScope {
                     WeekView {
                         id: weekView
                         day: root.day
-                        known: root.rowsKnown
-                        rows: root.view === "week" ? root.rows : []
+                        pageRows: root.view === "week" ? root.pageRows : root.noPages
+                        pageKnown: root.pageKnown
+                        reducedMotion: root.reducedMotion
+                        onPageDaysChanged: root._askPages()
                         feeds: root.feedsById
                         nextId: root.nextId
                         today: root.today
@@ -882,11 +880,10 @@ FocusScope {
                     MonthView {
                         id: monthView
                         day: root.day
-                        known: root.rowsKnown
-                        rows: root.view === "month" ? root.rows : []
-                        pageRows: Calendar.windowMonths.map(list => list.items.filter(row => !root.hidden[row.feed ?? "local"]))
+                        pageRows: root.view === "month" ? root.pageRows : root.noPages
+                        pageKnown: root.pageKnown
                         reducedMotion: root.reducedMotion
-                        onPageMonthsChanged: root._askMonths()
+                        onPageDaysChanged: root._askPages()
                         feeds: root.feedsById
                         nextId: root.nextId
                         today: root.today
@@ -898,13 +895,15 @@ FocusScope {
                     AgendaView {
                         id: agendaView
                         day: root.day
-                        known: root.rowsKnown
-                        rows: root.view === "agenda" ? root.rows : []
-                        total: Calendar.occurrences.total
+                        pageRows: root.view === "agenda" ? root.pageRows : root.noPages
+                        pageKnown: root.pageKnown
+                        pageTotals: Calendar.windowPages.map(list => list.total)
+                        reducedMotion: root.reducedMotion
+                        onPageDaysChanged: root._askPages()
                         feeds: root.feedsById
                         nextId: root.nextId
                         today: root.today
-                        onMoreRequested: Calendar.occurrences.fetchMore()
+                        onMoreRequested: page => Calendar.windowPages[page].fetchMore()
                         onRowOpened: (row, opener) => root.act("open", row, opener)
                         onRowTicked: row => root.act("tick", row, null)
                         onRowReadOnly: row => root.readOnly(row)

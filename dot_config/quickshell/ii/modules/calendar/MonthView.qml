@@ -11,21 +11,20 @@ Item {
     id: root
 
     property string day: ""
-    property var rows: []
-    property bool known: true // the rows are the range's answer (CalendarBody.rowsKnown)
     property var feeds: ({})
     property string nextId: ""
     property string today: ""
     property int activeIndex: 0
-    // The rows of each page's month, by page (Calendar.windowMonths' items).
+    // The rows of each page's month, by page (Calendar.windowPages' items), and whether they are its
+    // range's answer (CalendarBody.pageKnown).
     property var pageRows: [[], [], []]
+    property var pageKnown: [true, true, true]
     property bool reducedMotion: false
     readonly property var range: CalendarText.rangeOf("month", day)
     readonly property var gridDays: Days.daysFrom(CalendarText.dayOf(range.from), 42)
-    readonly property var byDay: Days.rowsByDay(gridDays, rows, range.from, range.to)
-    readonly property bool empty: known && rows.length === 0
+    readonly property bool empty: (pager.shownPeriodPage?.known ?? false) && pager.shownPeriodPage.rows.length === 0
     readonly property alias grid: grid
-    readonly property alias pageMonths: pager.pageMonths
+    readonly property alias pageDays: pager.pageDays
     readonly property alias shownPage: pager.shownPage
     // The shown page's six weeks and their grid.
     readonly property WindowPage weeks: pager.shownContent as WindowPage
@@ -37,7 +36,7 @@ Item {
     signal chipActed(string kind, var row, Item opener)
     signal pageRequested(int step)
 
-    // Turns one page toward the month `change` moves to (MonthPager.turnPage).
+    // Turns one page toward the month `change` moves to (PeriodPager.turnPage).
     function turnPage(step, change) {
         pager.turnPage(step, change);
     }
@@ -78,7 +77,7 @@ Item {
     }
 
     function cellLabel(index) {
-        const rows = byDay[index] ?? [];
+        const rows = weeks?.byDay[index] ?? [];
         const parts = [String(Days.dayNumber(gridDays[index])), CalendarText.dateText(gridDays[index], Translation.tr)];
         if (rows.length === 0)
             parts.push(Translation.tr("free"));
@@ -123,14 +122,16 @@ Item {
 
     // The month's pages, on the top menu's own paging, so a turn here is the tab's turn and the top menu's
     // tab switch.
-    MonthPager {
+    PeriodPager {
         id: pager
         anchors.top: weekdays.bottom
         anchors.topMargin: 4
         anchors.bottom: parent.bottom
         width: parent.width
-        shownMonth: root.day
+        period: "month"
+        shownDay: root.day
         pageRows: root.pageRows
+        pageKnown: root.pageKnown
         reducedMotion: root.reducedMotion
         pageDelegate: windowPage
     }
@@ -146,8 +147,10 @@ Item {
     component WindowPage: Flickable {
         id: weeks
 
-        required property MonthPager.MonthPage monthPage
+        required property PeriodPager.PeriodPage periodPage
         readonly property alias monthGrid: monthGrid
+        readonly property var days: periodPage.range === null ? [] : Days.daysFrom(CalendarText.dayOf(periodPage.range.from), 42)
+        readonly property var byDay: periodPage.range === null ? [] : Days.rowsByDay(days, periodPage.rows, periodPage.range.from, periodPage.range.to)
 
         anchors.fill: parent
         clip: true
@@ -161,29 +164,29 @@ Item {
             id: monthGrid
             width: weeks.width
             height: Math.max(weeks.height, implicitHeight)
-            gridDays: weeks.monthPage.days
-            byDay: weeks.monthPage.byDay
+            gridDays: weeks.days
+            byDay: weeks.byDay
             feeds: root.feeds
             nextId: root.nextId
             today: root.today
-            shownMonth: weeks.monthPage.month
+            shownMonth: weeks.periodPage.day
             activeIndex: root.activeIndex
-            outlined: grid.outlined && weeks.monthPage.current
+            outlined: grid.outlined && weeks.periodPage.current
             onCellClicked: index => {
-                if (!weeks.monthPage.current)
+                if (!weeks.periodPage.current)
                     return;
                 pager.settle();
                 grid.pointed(index % 7, Math.floor(index / 7));
                 root.slotRequested(root.slot(index), grid);
             }
             onAgendaRequested: (day, opener) => {
-                if (!weeks.monthPage.current)
+                if (!weeks.periodPage.current)
                     return;
                 pager.settle();
                 root.agendaRequested(day, opener);
             }
             onChipActed: (kind, row, opener) => {
-                if (!weeks.monthPage.current)
+                if (!weeks.periodPage.current)
                     return;
                 pager.settle();
                 root.chipActed(kind, row, opener);

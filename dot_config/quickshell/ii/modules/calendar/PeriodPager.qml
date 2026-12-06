@@ -5,40 +5,45 @@ import "days.js" as Days
 import QtQuick
 import QtQuick.Controls
 
-// A month's pages, as the top menu's tab strip pages its tabs: three pages on a SwipeView, the shown
-// month in the middle and the months either side built beside it with their rows, so a turn of one
-// month only moves pages, on the style's own page move. The pointer never drags it; its owner turns it.
-// Each page (a MonthPage) holds an instance of `pageDelegate`, given the page as `monthPage`: its
-// month (a day of it), range, days (the 42 of its grid), byDay (the rows of each) and whether it is
-// current.
+// A view's periods (its weeks, months or agenda pages), as the top menu's tab strip pages its tabs:
+// three pages on a SwipeView, the shown period in the middle and the periods either side built beside
+// it with their rows, so a turn of one period only moves pages, on the style's own page move. The
+// pointer never drags it; its owner turns it. Each page (a PeriodPage) holds an instance of
+// `pageDelegate`, given the page as `periodPage`: its day (a day of its period), range, rows, whether
+// they are its range's answer, and whether it is current.
 SwipeView {
     id: root
 
-    // A day of the month shown; "" while there is none.
-    property string shownMonth: ""
-    // The rows of each page's month, by page.
+    // CalendarText.rangeOf's view: what a page holds and a turn steps by (Days.page).
+    required property string period
+    // A day of the period shown; "" while there is none.
+    property string shownDay: ""
+    // The rows of each page's period, by page, and whether they are its range's answer.
     property var pageRows: [[], [], []]
+    property var pageKnown: [true, true, true]
     property bool reducedMotion: false
     required property Component pageDelegate
-    // A day of each page's month, by page: at rest the shown month and the months either side of it.
-    readonly property var pageMonths: _pageMonths
-    // The page that holds the shown month, from the turn's start, before its slide has begun; its index
+    // A day of each page's period, by page: at rest the shown period and the periods either side of it.
+    readonly property var pageDays: _pageDays
+    // The page that holds the shown period, from the turn's start, before its slide has begun; its index
     // and its delegate.
     readonly property int shownPage: {
-        const page = _pageMonths.findIndex(month => month !== "" && Days.sameMonth(month, shownMonth));
-        return page >= 0 ? page : (currentItem as MonthPage)?.index ?? 1;
+        const page = _pageDays.findIndex(day => same(day, shownDay));
+        return page >= 0 ? page : (currentItem as PeriodPage)?.index ?? 1;
     }
-    readonly property MonthPage shownMonthPage: {
+    readonly property PeriodPage shownPeriodPage: {
         for (let at = 0; at < count; at++) {
-            const page = itemAt(at) as MonthPage;
+            const page = itemAt(at) as PeriodPage;
             if (page.index === shownPage)
                 return page;
         }
         return null;
     }
-    readonly property Item shownContent: shownMonthPage?.content ?? null
+    readonly property Item shownContent: shownPeriodPage?.content ?? null
+    // From a turn's start until its pages stand: what would change the pages meanwhile waits for them.
+    readonly property bool turning: _phase !== ""
 
-    property var _pageMonths: ["", "", ""]
+    property var _pageDays: ["", "", ""]
     // A turn's phases: "starting" until the frame with the turn's changes is on screen, "sliding" while
     // the pages move, "landed" until the frame with the pages at rest is on screen, then "" once they
     // stand in their places again. Each wait is two frames swapped: the second is a frame synchronised
@@ -46,12 +51,14 @@ SwipeView {
     property string _phase: ""
     property int _side: 0
     property int _swaps: 0
-    // Rows that arrive during a turn wait for the pages to stand.
-    readonly property bool _sliding: _phase !== ""
-    // While a turn's `change` moves the month, which the turn itself puts on a page.
+    // While a turn's `change` moves the shown day, which the turn itself puts on a page.
     property bool _changing: false
 
-    // Turns one page in the direction of `step`, however many months `change` moves. Only a month
+    function same(day, other) {
+        return day !== "" && other !== "" && Days.firstDayOf(period, day) === Days.firstDayOf(period, other);
+    }
+
+    // Turns one page in the direction of `step`, however many periods `change` moves. Only a period
     // farther than one, as Today's, is put on the page beside first. The slide starts once the frame
     // with the turn's changes (the title, the page put beside, its owner's lines) is on screen, so the
     // first frame of the slide never carries their cost.
@@ -65,15 +72,15 @@ SwipeView {
             return;
         }
         const side = step > 0 ? 1 : -1;
-        const beside = itemAt(currentIndex + side) as MonthPage;
-        if (!Days.sameMonth(beside.month, shownMonth))
-            _pageMonths = _pageMonths.map((month, page) => page === beside.index ? shownMonth : month);
+        const beside = itemAt(currentIndex + side) as PeriodPage;
+        if (!same(beside.day, shownDay))
+            _pageDays = _pageDays.map((day, page) => page === beside.index ? shownDay : day);
         _side = side;
         _swaps = 0;
         _phase = "starting";
     }
 
-    // Ends a turn at once, as a click on a cell does, so what opens beside a cell opens at rest.
+    // Ends a turn at once, as a click on a page does, so what opens beside it opens at rest.
     function settle() {
         if (_phase === "starting")
             currentIndex += _side;
@@ -82,8 +89,8 @@ SwipeView {
             _arrange();
     }
 
-    // At rest: the shown page in the middle and the months either side on the pages beside it. A page
-    // whose month changes rebuilds here, out of view.
+    // At rest: the shown page in the middle and the periods either side on the pages beside it. A page
+    // whose period changes rebuilds here, out of view.
     function _arrange() {
         _phase = "";
         if (currentIndex === 0)
@@ -91,24 +98,24 @@ SwipeView {
         else if (currentIndex === 2)
             moveItem(0, 2);
         (contentItem as ListView).positionViewAtIndex(currentIndex, ListView.Beginning);
-        const months = ["", "", ""];
+        const days = ["", "", ""];
         for (let at = 0; at < 3; at++) {
-            const page = (itemAt(at) as MonthPage).index;
-            const month = shownMonth === "" ? "" : at === 1 ? shownMonth : Days.shiftMonth(shownMonth, at - 1);
-            months[page] = _pageMonths[page] !== "" && Days.sameMonth(_pageMonths[page], month) ? _pageMonths[page] : month;
+            const page = (itemAt(at) as PeriodPage).index;
+            const day = shownDay === "" ? "" : at === 1 ? shownDay : Days.page(period, shownDay, at - 1);
+            days[page] = same(_pageDays[page], day) ? _pageDays[page] : day;
         }
-        if (JSON.stringify(months) !== JSON.stringify(_pageMonths))
-            _pageMonths = months;
+        if (JSON.stringify(days) !== JSON.stringify(_pageDays))
+            _pageDays = days;
     }
 
     interactive: false
     clip: true
 
-    onShownMonthChanged: {
+    onShownDayChanged: {
         if (!_changing && _phase === "" && count === 3)
             _arrange();
     }
-    // The pages are all empty at first: the middle one shows the month.
+    // The pages are all empty at first: the middle one shows the period.
     onCountChanged: {
         if (count === 3) {
             currentIndex = 1;
@@ -145,28 +152,34 @@ SwipeView {
 
     Repeater {
         model: 3
-        delegate: MonthPage {}
+        delegate: PeriodPage {}
     }
 
-    component MonthPage: Item {
+    component PeriodPage: Item {
         id: page
 
         required property int index
         readonly property bool current: SwipeView.isCurrentItem
-        readonly property string month: root._pageMonths[index]
-        readonly property var range: month === "" ? null : CalendarText.rangeOf("month", month)
-        readonly property var days: range === null ? [] : Days.daysFrom(CalendarText.dayOf(range.from), 42)
-        property var byDay: []
+        readonly property string day: root._pageDays[index]
+        readonly property var range: day === "" ? null : CalendarText.rangeOf(root.period, day)
+        // Held while the pages turn: what arrives meanwhile waits for them to stand.
+        property var rows: []
+        property bool known: true
         property Item content: null
 
-        Binding on byDay {
-            when: !root._sliding
-            value: page.range === null ? [] : Days.rowsByDay(page.days, root.pageRows[page.index] ?? [], page.range.from, page.range.to)
+        Binding on rows {
+            when: !root.turning
+            value: root.pageRows[page.index] ?? []
+            restoreMode: Binding.RestoreNone
+        }
+        Binding on known {
+            when: !root.turning
+            value: root.pageKnown[page.index] ?? true
             restoreMode: Binding.RestoreNone
         }
 
         Component.onCompleted: page.content = root.pageDelegate.createObject(page, {
-            monthPage: page
+            periodPage: page
         })
     }
 }

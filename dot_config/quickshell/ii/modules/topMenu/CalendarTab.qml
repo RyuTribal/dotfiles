@@ -250,7 +250,7 @@ Item {
 
     // Each page's month while the tab shows: the month shown and the months either side, asked ahead.
     function _askMonth() {
-        Calendar.tabRanges = (monthView.pageMonths ?? ["", "", ""]).map(day => shown && bodyShown && day !== "" ? CalendarText.rangeOf("month", day) : null);
+        Calendar.tabRanges = (monthView.pageDays ?? ["", "", ""]).map(day => shown && bodyShown && day !== "" ? CalendarText.rangeOf("month", day) : null);
     }
 
     onShownChanged: {
@@ -600,7 +600,7 @@ Item {
             reducedMotion: root.reducedMotion
             onOpened: index => root.openDay(index)
             onPageRequested: step => root.page(step)
-            onPageMonthsChanged: root._askMonth()
+            onPageDaysChanged: root._askMonth()
         }
 
         Item {

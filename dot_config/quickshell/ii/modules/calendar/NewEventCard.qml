@@ -262,6 +262,10 @@ Controls.Popup {
                                 onClicked: picker.open(root.day, dayPick)
                             }
                         }
+                        // The slack goes here, so the date's length never moves All day at the row's end.
+                        Item {
+                            Layout.fillWidth: true
+                        }
                         CalendarCheckBox {
                             id: allDayCheck
 

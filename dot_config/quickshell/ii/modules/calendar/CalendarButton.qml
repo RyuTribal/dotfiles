@@ -4,7 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 
 // The overlays' Button (06 specs "Button"): `variant` secondary, primary, danger or link, an optional
-// leading icon, and `busy`, which shows the progress glyph before `busyText`. Enter activates it as
+// leading icon, and `busy`, which shows the progress glyph before `busyText`. A button with a busy text
+// is as wide as the wider of its two faces, so going busy moves nothing beside it. Enter activates it as
 // Space does.
 RippleButton {
     id: root
@@ -16,6 +17,7 @@ RippleButton {
 
     readonly property color ink: busy ? Appearance.colors.colSubtext : variant === "primary" ? Appearance.colors.colOnPrimary : variant === "danger" ? Appearance.colors.colError : variant === "link" ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer2
 
+    implicitWidth: leftPadding + rightPadding + (busyText === "" ? implicitContentWidth : Math.ceil(Math.max(idleLabel.width + (symbol === "" ? 0 : glyph.iconSize + content.spacing), busyLabel.width + glyph.iconSize + content.spacing)))
     implicitHeight: variant === "link" ? 24 : 36
     horizontalPadding: variant === "link" ? 4 : 16
     buttonRadius: Appearance.rounding.small
@@ -30,9 +32,11 @@ RippleButton {
     Keys.onEnterPressed: root.click()
 
     contentItem: RowLayout {
+        id: content
         spacing: 6
 
         MaterialSymbol {
+            id: glyph
             visible: root.busy || root.symbol !== ""
             text: root.busy ? "progress_activity" : root.symbol
             iconSize: 19
@@ -40,12 +44,24 @@ RippleButton {
             Accessible.ignored: true
         }
         StyledText {
+            id: label
             Layout.fillWidth: true
             text: root.busy ? root.busyText : root.buttonText
             color: root.ink
             font.underline: root.variant === "link"
             Accessible.ignored: true
         }
+    }
+
+    TextMetrics {
+        id: idleLabel
+        font: label.font
+        text: root.buttonText
+    }
+    TextMetrics {
+        id: busyLabel
+        font: label.font
+        text: root.busyText
     }
 
     Rectangle {

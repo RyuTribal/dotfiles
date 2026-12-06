@@ -48,6 +48,18 @@ Rectangle {
         });
     }
 
+    // The widest countdown the card can show, in `font` (countdownMetrics measures in it): every form
+    // countdownText gives, at its widest numbers and on each weekday.
+    function _countdownWidth(font) {
+        const tr = Translation.tr;
+        const forms = [tr("now"), tr("tomorrow"), tr("in %1 min").arg(59), CalendarText.fill(tr("in %1 h %2 min"), [23, 59])];
+        for (let day = 0; day < 7; day++) {
+            const at = new Date(2026, 11, 28 + day, 23, 59).getTime();
+            forms.push(CalendarText.dateText(at, tr), tr("tomorrow, %1").arg(CalendarText.timeText(at)), CalendarText.fill(tr("%1, %2"), [CalendarText.dateText(at, tr), CalendarText.timeText(at)]));
+        }
+        return Math.ceil(Math.max(...forms.map(form => countdownMetrics.advanceWidth(form))));
+    }
+
     function _snooze() {
         const pressed = _rowAtPress ?? row;
         _rowAtPress = null;
@@ -81,14 +93,23 @@ Rectangle {
         anchors.bottomMargin: root.strip ? 5 : 16
         spacing: root.strip ? 8 : 16
 
+        // As wide as the widest countdown, so a tick of the countdown moves nothing after it.
         ColumnLayout {
+            width: Math.max(implicitWidth, root._countdownWidth(countdownMetrics.font))
             spacing: 2
+
+            FontMetrics {
+                id: countdownMetrics
+                font: countdownText.font
+            }
+
             StyledText {
                 text: Translation.tr("Next up")
                 color: root.strip ? Appearance.colors.colSubtext : Appearance.colors.colOnPrimaryContainer
                 font.pixelSize: Appearance.font.pixelSize.smaller
             }
             StyledText {
+                id: countdownText
                 visible: root.countdown !== "" && !root.laterDay
                 text: root.countdown
                 color: root.strip ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnPrimaryContainer

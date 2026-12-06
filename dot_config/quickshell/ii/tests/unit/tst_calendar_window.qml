@@ -1615,4 +1615,141 @@ TestCase {
         laidOut(body);
         compare(place(), unmuted);
     }
+
+    // A day's date in the new-event card and the event dialog never moves All day beside it.
+    function test_allDayStandsStillForAnyDate() {
+        liveFont();
+        const win = open();
+        const body = win.body;
+        body.openCard({
+            day: "2026-12-09",
+            hour: 15,
+            allDay: false,
+            rect: Qt.rect(200, 200, 120, 40)
+        }, body.newEventButton);
+        tryCompare(body.card, "shown", true);
+        laidOut(body.card.card);
+        const cardAt = placeIn(body.card.allDayBox, body.card.card);
+        body.card.day = "2026-12-01";
+        laidOut(body.card.card);
+        verify(body.card.dayButton.width !== 0);
+        compare(placeIn(body.card.allDayBox, body.card.card), cardAt, body.card.dayButton.buttonText);
+        keyClick(Qt.Key_Escape);
+        body.eventDialog.openNew({
+            title: "Invented errand"
+        }, body.newEventButton);
+        tryCompare(body.eventDialog, "shown", true);
+        const dialog = body.eventDialog.dayButton.parent.parent;
+        body.eventDialog.day = "";
+        laidOut(dialog);
+        const dialogAt = placeIn(body.eventDialog.allDayBox, dialog);
+        body.eventDialog.day = "2026-12-09";
+        laidOut(dialog);
+        compare(placeIn(body.eventDialog.allDayBox, dialog), dialogAt, body.eventDialog.dayButton.buttonText);
+    }
+
+    Component {
+        id: foldComponent
+        FoldLine {
+            width: 600
+            actionText: "Show later days"
+        }
+    }
+
+    Component {
+        id: busyComponent
+        CalendarButton {
+            buttonText: "Add calendar"
+            busyText: "Adding…"
+        }
+    }
+
+    Component {
+        id: stripComponent
+        NextUpCard {
+            width: 900
+            strip: true
+        }
+    }
+
+    // A fold's link stands at the line's end whatever the fold says.
+    function test_foldLinkStandsStillForAnyText() {
+        const fold = createTemporaryObject(foldComponent, tc);
+        const link = fold.children.find(child => child.Accessible.name === "Show later days");
+        fold.text = "Showing 1/12 to 3/12.";
+        laidOut(fold);
+        const at = link.x;
+        fold.text = "Showing Wednesday 30/12 to Thursday 31/12.";
+        laidOut(fold);
+        compare(link.x, at);
+    }
+
+    // A button with a busy text is as wide busy as idle, so going busy moves nothing beside it.
+    function test_busyButtonKeepsItsWidth() {
+        const button = createTemporaryObject(busyComponent, tc);
+        laidOut(button);
+        const idle = button.implicitWidth;
+        button.busy = true;
+        laidOut(button);
+        compare(button.implicitWidth, idle);
+    }
+
+    // The strip's countdown ticking from minutes to hours never moves Snooze.
+    function test_snoozeStandsStillAsTheCountdownTicks() {
+        const strip = createTemporaryObject(stripComponent, tc);
+        strip.row = event("7:1", "Invented review", tc.today, 15, 16, {
+            reminded: true
+        });
+        strip.now = at(tc.today, 14, 51);
+        const snooze = [];
+        collect(strip, item => item.Accessible.name === "Snooze 10 min" && typeof item.clicked === "function", snooze);
+        compare(snooze.length, 1);
+        laidOut(strip);
+        const minutes = placeIn(snooze[0], strip);
+        strip.now = at(tc.today, 13, 49);
+        laidOut(strip);
+        verify(texts(strip).indexOf("in 1 h 11 min") >= 0, JSON.stringify(texts(strip)));
+        compare(placeIn(snooze[0], strip), minutes);
+    }
+
+    // The two undated lists share the panel evenly: an open count that gains a digit moves neither.
+    function test_undatedListsStandStillAsTheCountsGrow() {
+        const nine = Array.from({
+            length: 9
+        }, (_, index) => Frames.row({
+                id: "u" + index,
+                title: "Invented chore " + index,
+                start_at: null,
+                end_at: null,
+                done_at: null
+            }));
+        const win = open({}, [], nine);
+        const body = win.body;
+        const done = () => {
+            const found = [];
+            collect(body.undatedPanel, item => typeof item.buttonText === "string" && item.buttonText.startsWith("Done "), found);
+            return found[0];
+        };
+        verify(done() !== undefined);
+        laidOut(body.undatedPanel);
+        const at = placeIn(done(), body.undatedPanel);
+        verify(texts(body.undatedPanel).indexOf("Open 9") >= 0, JSON.stringify(texts(body.undatedPanel)));
+        const ten = nine.concat([Frames.row({
+                id: "u9",
+                title: "Invented chore 9",
+                start_at: null,
+                end_at: null,
+                done_at: null
+            })]);
+        feedTopic({
+            undated: {
+                rev: 2,
+                count: 10
+            }
+        });
+        answerLists([], ten);
+        laidOut(body.undatedPanel);
+        verify(texts(body.undatedPanel).indexOf("Open 10") >= 0, JSON.stringify(texts(body.undatedPanel)));
+        compare(placeIn(done(), body.undatedPanel), at);
+    }
 }

@@ -76,14 +76,17 @@ ColumnLayout {
         Accessible.role: Accessible.Heading
     }
 
+    // The two lists share the panel's width evenly, so a count that gains a digit moves neither button.
     RowLayout {
+        Layout.fillWidth: true
+        uniformCellSizes: true
         spacing: 2
         Accessible.role: Accessible.Grouping
         Accessible.name: Translation.tr("Undated items")
 
         SelectionGroupButton {
             leftmost: true
-            Layout.fillWidth: false
+            Layout.fillWidth: true
             Layout.fillHeight: false
             toggled: root.list === "open"
             buttonText: Translation.tr("Open %1").arg(Calendar.undatedOpen.total)
@@ -94,7 +97,7 @@ ColumnLayout {
         }
         SelectionGroupButton {
             rightmost: true
-            Layout.fillWidth: false
+            Layout.fillWidth: true
             Layout.fillHeight: false
             toggled: root.list === "done"
             buttonText: Translation.tr("Done %1").arg(Calendar.undatedDone.total)

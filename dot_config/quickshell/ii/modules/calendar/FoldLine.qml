@@ -5,7 +5,8 @@ import QtQuick.Layouts
 
 // The fold of a list (06 specs "Fold"): how many rows it holds back ("3 earlier today") and one
 // link-like button, Show earlier or Hide earlier for rows it expands in place, Open calendar for rows
-// shown elsewhere.
+// shown elsewhere. The text takes the row's slack, so the button stays at the row's end whatever the
+// text says.
 RowLayout {
     id: root
 
@@ -19,6 +20,7 @@ RowLayout {
     spacing: 8
 
     StyledText {
+        Layout.fillWidth: true
         text: root.text
         color: Appearance.colors.colSubtext
     }

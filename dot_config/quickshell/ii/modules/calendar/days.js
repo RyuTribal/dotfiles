@@ -80,6 +80,11 @@ function daysOfRow(row, from, to) {
     return covered;
 }
 
+// The rows of [from, to) on each day of `days`, as daysOfRow places them: all-day rows first, then by start.
+function rowsByDay(days, rows, from, to) {
+    return days.map(day => rows.filter(row => daysOfRow(row, from, to).includes(day)).sort((a, b) => b.all_day - a.all_day || a.start_at - b.start_at));
+}
+
 // Each timed row cut into its part of each day of [from, to), as minutes from that day's start.
 function timedParts(rows, from, to) {
     const parts = [];

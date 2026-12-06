@@ -19,7 +19,7 @@ Item {
     property int activeIndex: 0
     readonly property var range: CalendarText.rangeOf("month", day)
     readonly property var gridDays: Days.daysFrom(CalendarText.dayOf(range.from), 42)
-    readonly property var byDay: gridDays.map(each => rows.filter(row => Days.daysOfRow(row, range.from, range.to).includes(each)).sort((a, b) => b.all_day - a.all_day || a.start_at - b.start_at))
+    readonly property var byDay: Days.rowsByDay(gridDays, rows, range.from, range.to)
     readonly property bool empty: known && rows.length === 0
     readonly property alias grid: grid
     readonly property alias monthGrid: monthGrid

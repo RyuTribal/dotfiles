@@ -872,7 +872,7 @@ EOF
 # The calendar suites (tst_calendar_service and the six view suites) run over calendar_root: the real
 # services/Calendar.qml singleton and its copy without `pragma Singleton` as CalendarService, beside
 # calendar.js, backend.js, BackendTopic, BackendList, RowModel and the stand-in Backend; every file of
-# modules/calendar/ and modules/topMenu/calendar/CalendarList.qml, copied by glob so a new view joins
+# modules/calendar/ and modules/topMenu/calendar/, and modules/topMenu/CalendarTab.qml, copied by glob so a new view joins
 # without an edit here, each qmldir written from the files present; the real RippleButton, StyledText
 # and MaterialSymbol over fakes/calendar/Appearance.qml, whose animations take 0 ms; GlobalStates and
 # Translation from fakes/qs and fakes/, and Quickshell's Singleton and ScriptModel from fakes/Quickshell
@@ -950,10 +950,12 @@ if [ -e "$calendar_views/CalendarWindow.qml" ]; then
     fi
 fi
 write_qmldir "$calendar_root/qs/modules/calendar" qs.modules.calendar
-if [ -e "$here/../../modules/topMenu/calendar/CalendarList.qml" ]; then
-    cp "$here/../../modules/topMenu/calendar/CalendarList.qml" "$calendar_root/qs/modules/topMenu/calendar/"
-fi
+for file in "$here/../../modules/topMenu/calendar"/*.qml; do
+    [ -e "$file" ] && cp "$file" "$calendar_root/qs/modules/topMenu/calendar/"
+done
 write_qmldir "$calendar_root/qs/modules/topMenu/calendar" qs.modules.topMenu.calendar
+cp "$here/../../modules/topMenu/CalendarTab.qml" "$calendar_root/qs/modules/topMenu/"
+write_qmldir "$calendar_root/qs/modules/topMenu" qs.modules.topMenu
 cp "$services/Calendar.qml" "$services/calendar.js" "$services/backend.js" "$services/BackendTopic.qml" \
     "$services/BackendList.qml" "$services/RowModel.qml" "$services/AxonConfig.qml" "$here/fakes/Backend.qml" \
     "$here/fakes/calendar/Clipboard.qml" "$calendar_root/qs/services/"

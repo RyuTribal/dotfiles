@@ -44,6 +44,9 @@ Singleton {
 
     // The views' switches: each list asks calendar.list only while its switch is on.
     property var range: null // {from, to} in ms, CalendarText.rangeOf(view, day); null while no view shows it
+    // The top menu's month, CalendarText.rangeOf("month", day), while its Calendar tab shows; null while
+    // it does not. A list of its own, so the window and the tab never move each other's range.
+    property var tabRange: null
     property bool undatedShown: false
     property string matchQuery: ""
 
@@ -76,6 +79,22 @@ Singleton {
             })
         collectionRev: root.occurrencesRev
         active: root.range !== null
+    }
+
+    // The tab's month grid counts every row of a day, so it takes every page.
+    readonly property BackendList tabOccurrences: BackendList {
+        method: "calendar.list"
+        collection: "occurrences"
+        args: root.tabRange === null ? ({}) : ({
+                from: root.tabRange.from,
+                to: root.tabRange.to
+            })
+        collectionRev: root.occurrencesRev
+        active: root.tabRange !== null
+        onItemsChanged: {
+            if (items.length < total)
+                Qt.callLater(fetchMore);
+        }
     }
 
     readonly property BackendList undatedOpen: BackendList {

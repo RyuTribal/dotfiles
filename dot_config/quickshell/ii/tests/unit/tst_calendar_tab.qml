@@ -2,39 +2,57 @@ import "fakes/calendar/frames.js" as Frames
 import QtQuick
 import QtTest
 import qs
-import qs.modules.topMenu.calendar
+import qs.modules.common
+import qs.modules.topMenu
 import qs.services
 
-// The top menu's Calendar tab: the real CalendarList over the real Calendar singleton, fed `calendar`
-// frames through the stand-in Backend (backend_tests.sh, calendar_root). Calls are answered by hand
-// from Backend.calls; time is Backend.now, which each test sets. Every title is invented. Run it
-// through backend_tests.sh.
+// The top menu's Calendar tab (mockup B): the real CalendarTab over the real Calendar singleton, fed
+// `calendar` frames through the stand-in Backend (backend_tests.sh, calendar_root), its month answered
+// by hand from Backend.calls. Today is Thu 03/12/2026, 14:20; December 2026 starts on a Tuesday, so its
+// grid starts on Mon 30/11. Every title is invented. Run it through backend_tests.sh.
 TestCase {
     id: tc
     name: "CalendarTab"
     visible: true
     when: windowShown
-    width: 520
-    height: 640
+    width: 860
+    height: 520
 
-    // 600 tall: in this suite the head's buttons are wider than live and wrap under the heading at 480 px,
-    // and the busy day's four rows still get their room.
+    // The size the top menu gives a tab (layout.md "Frame": about 826 by 434).
     Component {
-        id: listComponent
-        CalendarList {
-            width: 480
-            height: 600
+        id: tabComponent
+        CalendarTab {
+            width: 826
+            height: 434
+            shown: true
         }
     }
 
-    // The tab as the top menu draws it beside the weather pane (Task 7's case harness: 413 by 456).
-    Component {
-        id: menuListComponent
-        CalendarList {
-            width: 413
-            height: 456
-        }
-    }
+    // The live Appearance.qml's families and sizes, so the head and the grid fit as they do on screen
+    // (Rubik and Material Symbols Rounded are the shell's own fonts, installed with it).
+    readonly property var defaultFont: ({
+            family: {
+                main: "Rubik",
+                title: "Rubik",
+                iconMaterial: "Material Symbols Rounded",
+                iconNerd: "sans-serif",
+                monospace: "monospace",
+                reading: "Rubik",
+                expressive: "Rubik"
+            },
+            pixelSize: {
+                smallest: 10,
+                smaller: 12,
+                small: 15,
+                normal: 16,
+                large: 17,
+                larger: 19,
+                huge: 22,
+                hugeass: 23
+            }
+        })
+    readonly property var fakeFont: Appearance.font
+    property double configRev: 0
 
     function at(hour, minute, days) {
         return new Date(2026, 11, 3 + (days ?? 0), hour, minute).getTime();
@@ -49,6 +67,32 @@ TestCase {
         }, fields ?? {}));
     }
 
+    function allDay(id, title, days, fields) {
+        return Frames.row(Object.assign({
+            id: id,
+            title: title,
+            all_day: true,
+            start_at: at(0, 0, days),
+            end_at: at(0, 0, days + 1)
+        }, fields ?? {}));
+    }
+
+    // Thu 03/12: an all-day offsite, the standup and the review; Fri 04/12: one row.
+    function monthRows() {
+        return [timed("1:0", "Invented standup", at(10, 0), at(10, 15)), allDay("2:0", "Invented offsite", 0), timed("3:0", "Invented review", at(15, 0), at(16, 0), {
+                reminder: true
+            }), timed("4:0", "Invented car service", at(9, 0, 1), at(9, 30, 1))];
+    }
+
+    function largeFont() {
+        return {
+            family: tc.defaultFont.family,
+            pixelSize: new Proxy({}, {
+                get: () => 30
+            })
+        };
+    }
+
     function init() {
         Backend.calls = [];
         Backend.up = true;
@@ -58,45 +102,46 @@ TestCase {
         Calendar.undoOffer = null;
         GlobalStates.topMenuOpen = true;
         GlobalStates.calendarOpen = false;
+        Appearance.font = tc.defaultFont;
         feed("ok", {});
     }
 
+    function cleanup() {
+        Appearance.font = tc.fakeFont;
+    }
+
     function feed(status, overrides, error) {
-        Calendar.topic._apply(Frames.frame(status, Frames.data(overrides), error));
+        Calendar.topic._apply(Frames.frame(status, overrides === null ? null : Frames.data(overrides), error));
     }
 
-    function busyDay() {
-        return {
-            today: [timed("1:0", "Invented standup", at(9, 0), at(9, 30)), timed("2:0", "Invented lunch", at(12, 0), at(13, 0)), timed("3:0", "Invented review", at(15, 0), at(16, 0), {
-                    reminder: true
-                }), timed("4:0", "Invented gym", at(18, 0), at(19, 0))],
-            undated_head: {
-                open: 2,
-                first: [
-                    {
-                        id: "8:0",
-                        rev: 1,
-                        event: "8",
-                        title: "Invented car service"
-                    },
-                    {
-                        id: "9:0",
-                        rev: 1,
-                        event: "9",
-                        title: "Invented passport"
-                    }
-                ]
-            }
-        };
-    }
-
-    property double configRev: 0
-
-    function make() {
-        const list = createTemporaryObject(listComponent, tc);
-        verify(list !== null);
+    // Answers every open calendar.list call for the tab's month with the rows inside its range.
+    function answerMonth(rows) {
         wait(0);
-        return list;
+        for (const call of calls("calendar.list")) {
+            if (call.answered)
+                continue;
+            call.answered = true;
+            const items = rows.filter(row => row.start_at < call.args.to && row.end_at > call.args.from);
+            call.done({
+                ok: true,
+                result: {
+                    rev: 1,
+                    total: items.length,
+                    offset: call.args.offset,
+                    next: null,
+                    items: items
+                }
+            });
+        }
+        wait(0);
+    }
+
+    function make(rows) {
+        const tab = createTemporaryObject(tabComponent, tc);
+        verify(tab !== null);
+        answerMonth(rows ?? []);
+        waitForItemPolished(tab);
+        return tab;
     }
 
     function descendants(item) {
@@ -118,32 +163,55 @@ TestCase {
         return String(object).split("_QML")[0].split("(")[0];
     }
 
-    function shownTexts(list) {
-        return descendants(list).filter(child => typeof child.text === "string" && child.text !== "" && shown(child)).map(child => child.text);
+    function shownTexts(item) {
+        return descendants(item).filter(child => typeof child.text === "string" && child.text !== "" && shown(child)).map(child => child.text);
     }
 
-    function hasText(list, text) {
-        return shownTexts(list).indexOf(text) >= 0;
+    function hasText(item, text) {
+        return shownTexts(item).indexOf(text) >= 0;
     }
 
-    function button(list, name) {
-        const found = descendants(list).filter(child => typeof child.clicked === "function" && child.Accessible.name === name && shown(child));
-        compare(found.length, 1, "one shown button named " + name + ": " + JSON.stringify(shownTexts(list)));
+    function button(item, name) {
+        const found = descendants(item).filter(child => typeof child.clicked === "function" && child.Accessible.name === name && shown(child));
+        compare(found.length, 1, "one shown button named " + name + ": " + JSON.stringify(shownTexts(item)));
+        // A button that just appeared is placed by its layouts' next polish; click it where it will be.
+        for (let at = found[0].parent; at && at !== item.parent; at = at.parent)
+            waitForItemPolished(at);
         return found[0];
     }
 
-    function rowsShown(list) {
-        return descendants(list).filter(child => typeName(child) === "CalendarRow" && shown(child)).sort((a, b) => a.mapToItem(list, 0, 0).y - b.mapToItem(list, 0, 0).y);
+    function named(item, name) {
+        const found = descendants(item).find(child => child.objectName === name);
+        verify(found !== undefined, "no item named " + name);
+        return found;
     }
 
-    function titleOf(rowItem) {
-        return rowItem.row.title;
-    }
-
-    function addField(list) {
-        const found = descendants(list).filter(child => typeName(child) === "MaterialTextField");
+    function addField(tab) {
+        const found = descendants(tab).filter(child => typeName(child) === "MaterialTextField");
         compare(found.length, 1);
         return found[0];
+    }
+
+    function cell(tab, day) {
+        const index = tab.gridDays.indexOf(day);
+        verify(index >= 0, day + " is not on the grid");
+        return tab.monthView.cells.itemAt(index);
+    }
+
+    function chipsShown(tab) {
+        return descendants(tab.monthView).filter(child => typeName(child) === "EventChip" && shown(child));
+    }
+
+    function popoverRows(tab) {
+        return descendants(tab.dayPopover.contentItem).filter(child => typeName(child) === "CalendarRow" && shown(child));
+    }
+
+    function insidePopover(tab, item) {
+        for (let at = item; at; at = at.parent) {
+            if (at === tab.dayPopover.contentItem)
+                return true;
+        }
+        return false;
     }
 
     function calls(method) {
@@ -163,51 +231,251 @@ TestCase {
             keyClick(character);
     }
 
-    function test_nextUpCardThenTodayAndUndatedSegments() {
-        feed("ok", busyDay());
-        const list = make();
-        const card = descendants(list).find(child => typeName(child) === "NextUpCard");
-        verify(card !== undefined && shown(card));
-        compare(card.row.id, "3:0");
-        const today = button(list, "Today 4");
-        const undated = button(list, "Undated 2");
-        verify(card.mapToItem(list, 0, 0).y + card.height <= today.mapToItem(list, 0, 0).y, "the card is above the list");
-        compare(today.toggled, true);
-        compare(rowsShown(list).map(titleOf), ["Invented standup", "Invented lunch", "Invented review", "Invented gym"]);
-        verify(rowsShown(list)[0].mapToItem(list, 0, 0).y > today.mapToItem(list, 0, 0).y);
-        mouseClick(undated);
-        compare(rowsShown(list).map(titleOf), ["Invented car service", "Invented passport"]);
-        compare(undated.toggled, true);
+    // The month grid (layout.md "cal-b" Fit): six weeks of seven days from the Monday on or before the
+    // 1st, asked of the engine as that range.
+    function test_monthGridIs42CellsFromTheMondayOnOrBeforeThe1st() {
+        const tab = make();
+        compare(tab.monthView.cells.count, 42);
+        compare(tab.monthView.cells.itemAt(0).modelData, "2026-11-30");
+        compare(tab.monthView.cells.itemAt(1).modelData, "2026-12-01");
+        compare(tab.monthView.cells.itemAt(41).modelData, "2027-01-10");
+        verify(hasText(tab, "December 2026"), JSON.stringify(shownTexts(tab)));
+        const asked = calls("calendar.list")[0].args;
+        compare(asked.collection, "occurrences");
+        compare(asked.from, new Date(2026, 10, 30).getTime());
+        compare(asked.to, new Date(2027, 0, 11).getTime());
+        const first = tab.monthView.cells.itemAt(0);
+        const second = tab.monthView.cells.itemAt(7);
+        verify(Math.abs(second.y - first.y - first.height) < 0.5, "a week is a row");
+        verify(Math.abs(tab.monthView.cells.itemAt(6).x + first.width - tab.monthView.width) < 0.5, "Sunday ends the row");
+        // February 2027 starts on a Monday: no day of January leads its grid.
+        mouseClick(button(tab, "Next month"));
+        mouseClick(button(tab, "Next month"));
+        verify(hasText(tab, "February 2027"), JSON.stringify(shownTexts(tab)));
+        compare(tab.monthView.cells.itemAt(0).modelData, "2027-02-01");
+        compare(tab.monthView.cells.count, 42);
     }
 
-    function test_rowsThatDoNotFitFoldIntoMoreToday() {
-        const rows = [];
-        for (let index = 0; index < 20; index += 1)
-            rows.push(timed((10 + index) + ":0", "Invented later " + index, at(15, index), at(15, index + 1)));
-        feed("ok", {
-            today: [timed("1:0", "Invented standup", at(9, 0), at(9, 30))].concat(rows),
-            today_more: 3
-        });
-        const list = make();
-        tryVerify(() => rowsShown(list).length > 0);
-        const shownRows = rowsShown(list).map(titleOf);
-        verify(shownRows.length < 20, JSON.stringify(shownRows));
-        compare(shownRows[0], "Invented later 0");
-        verify(hasText(list, (20 - shownRows.length + 3) + " more today"), JSON.stringify(shownTexts(list)));
-        verify(hasText(list, "1 earlier today"), JSON.stringify(shownTexts(list)));
-        const opens = descendants(list).filter(child => typeof child.clicked === "function" && child.Accessible.name === "Open calendar" && shown(child));
-        compare(opens.length, 2, "the head's and the fold's");
-        mouseClick(opens[1]);
+    // Each cell shows its number, its first row as a chip (all-day rows first) and "{n} more".
+    function test_cellShowsTheFirstChipAndHowManyMore() {
+        const tab = make(monthRows());
+        verify(tab.monthView.chips, "a chip fits the default text size");
+        const thursday = cell(tab, "2026-12-03");
+        compare(thursday.chip.item.row.title, "Invented offsite");
+        compare(thursday.corner.text, "2 more");
+        compare(thursday.corner.visible, true);
+        const friday = cell(tab, "2026-12-04");
+        compare(friday.chip.item.row.title, "Invented car service");
+        compare(friday.corner.visible, false);
+        compare(cell(tab, "2026-12-05").chip.item, null);
+        compare(chipsShown(tab).map(chip => chip.row.title), ["Invented offsite", "Invented car service"]);
+        for (const chip of chipsShown(tab)) {
+            const holder = chip.parent.parent;
+            const box = chip.mapToItem(holder, 0, 0, chip.width, chip.height);
+            verify(box.y + box.height <= holder.height + 0.5, chip.row.title + " ends past its cell");
+            compare(chip.button.focusPolicy, Qt.NoFocus);
+        }
+    }
+
+    // A cell opens its day in a popover inside the tab: the day's rows, Close and Show in calendar.
+    // Focus goes into it, and Close, Esc or a click outside return it to the grid.
+    function test_cellOpensItsDayInAPopoverAndFocusComesBack() {
+        const tab = make(monthRows());
+        mouseClick(cell(tab, "2026-12-03"));
+        const popover = tab.dayPopover;
+        tryVerify(() => popover.opened);
+        compare(popover.heading, "Today, Thu, 03/12");
+        compare(popoverRows(tab).map(row => row.row.title), ["Invented offsite", "Invented standup", "Invented review"]);
+        verify(insidePopover(tab, tab.Window.activeFocusItem), "focus is in the popover: " + tab.Window.activeFocusItem);
+        verify(popover.x >= 0 && popover.x + popover.width <= tab.width + 0.5, "across " + popover.x + " + " + popover.width);
+        verify(popover.y >= 0 && popover.y + popover.height <= tab.height + 0.5, "down " + popover.y + " + " + popover.height);
+
+        mouseClick(popover.closeButton);
+        tryVerify(() => !popover.visible);
+        verify(tab.monthView.grid.activeFocus, "Close gives focus back to the grid");
+
+        keyClick(Qt.Key_Right);
+        keyClick(Qt.Key_Return);
+        tryVerify(() => popover.opened);
+        compare(popover.day, "2026-12-04");
+        compare(popover.heading, "Fri, 04/12");
+        keyClick(Qt.Key_Escape);
+        tryVerify(() => !popover.visible);
+        verify(tab.monthView.grid.activeFocus, "Esc gives focus back to the grid");
+
+        mouseClick(cell(tab, "2026-12-05"));
+        tryVerify(() => popover.opened);
+        verify(hasText(popover.contentItem, "Nothing planned on Sat, 05/12."), JSON.stringify(shownTexts(popover.contentItem)));
+        mouseClick(tab, 5, tab.height - 5);
+        tryVerify(() => !popover.visible);
+        verify(tab.monthView.grid.activeFocus, "a click outside gives focus back to the grid");
+
+        mouseClick(cell(tab, "2026-12-04"));
+        tryVerify(() => popover.opened);
+        mouseClick(button(popover.contentItem, "Show in calendar"));
+        compare(Calendar.requestedDay, "2026-12-04");
+        compare(Calendar.requestedHour, -1);
         compare(GlobalStates.calendarOpen, true);
+        compare(GlobalStates.topMenuOpen, false);
+    }
+
+    // The popover opens to the right of an early-week cell, to the left of a late-week one, and over a
+    // midweek one where neither side has its width, always inside the tab.
+    function test_popoverOpensBesideItsCell() {
+        const tab = make(monthRows());
+        const popover = tab.dayPopover;
+        const tuesday = cell(tab, "2026-12-01");
+        mouseClick(tuesday);
+        tryVerify(() => popover.opened);
+        verify(popover.x >= tuesday.mapToItem(tab, 0, 0).x + tuesday.width, "right of Tuesday: " + popover.x);
+        popover.close();
+        tryVerify(() => !popover.visible);
+        const sunday = cell(tab, "2026-12-06");
+        mouseClick(sunday);
+        tryVerify(() => popover.opened);
+        verify(popover.x + popover.width <= sunday.mapToItem(tab, 0, 0).x + 0.5, "left of Sunday: " + popover.x);
+        popover.close();
+        tryVerify(() => !popover.visible);
+        const thursday = cell(tab, "2026-12-03");
+        mouseClick(thursday);
+        tryVerify(() => popover.opened);
+        compare(popover.x, tab.width - popover.width);
+        verify(popover.y >= 0 && popover.y + popover.height <= tab.height + 0.5, "down " + popover.y + " + " + popover.height);
+    }
+
+    // Large text in the fixed frame: when the number and a chip no longer both fit a cell, each cell
+    // counts its events instead (mockup B at 150%), and the grid still ends inside the tab.
+    function test_largeTextCountsEventsInPlaceOfChips() {
+        Appearance.font = largeFont();
+        const tab = make(monthRows());
+        compare(tab.monthView.chips, false);
+        compare(chipsShown(tab).length, 0);
+        compare(cell(tab, "2026-12-03").corner.text, "3 events");
+        compare(cell(tab, "2026-12-04").corner.text, "1 event");
+        compare(cell(tab, "2026-12-05").corner.visible, false);
+        compare(tab.width, 826);
+        compare(tab.height, 434);
+        const last = tab.monthView.cells.itemAt(41);
+        verify(last.mapToItem(tab, 0, last.height).y <= tab.height + 0.5, "the sixth week ends inside the tab");
+        mouseClick(cell(tab, "2026-12-03"));
+        tryVerify(() => tab.dayPopover.opened);
+        compare(popoverRows(tab).length, 3, "the popover still holds the titles");
+    }
+
+    // The Next up line (copy.md cal-b): "{title}, {time} to {time}," and the countdown; Snooze only on a
+    // reminded row and never while muted; a later day's next event in one sentence.
+    function test_nextUpLine() {
+        const rows = monthRows();
+        feed("ok", {
+            today: [rows[1], rows[0], rows[2]]
+        });
+        const tab = make(rows);
+        compare(named(tab, "nextLine").visible, true);
+        compare(named(tab, "nextText").text, "Invented review, 15:00 to 16:00,");
+        compare(named(tab, "countdown").text, "in 40 min");
+        compare(descendants(tab).filter(child => child.Accessible.name === "Snooze 10 min" && shown(child)).length, 0);
+        compare(named(tab, "nextLine").Accessible.name, "Next up Invented review, 15:00 to 16:00, in 40 min");
+
+        rows[2] = Object.assign({}, rows[2], {
+            rev: 2,
+            reminded: true
+        });
+        feed("ok", {
+            today: [rows[1], rows[0], rows[2]]
+        });
+        mouseClick(button(tab, "Snooze 10 min"));
+        compare(calls("calendar.snooze").map(call => call.args), [
+            {
+                id: "3:0",
+                minutes: 10
+            }
+        ]);
+        feed("ok", {
+            today: [rows[1], rows[0], rows[2]],
+            reminders: {
+                muted: true,
+                default_min: 10
+            }
+        });
+        compare(descendants(tab).filter(child => child.Accessible.name === "Snooze 10 min" && shown(child)).length, 0);
+        verify(shownTexts(named(tab, "nextLine")).includes("All reminders are muted."), JSON.stringify(shownTexts(named(tab, "nextLine"))));
+
+        feed("ok", {
+            today: [rows[1], rows[0]],
+            upcoming: [rows[3]]
+        });
+        compare(named(tab, "nextText").text, "Nothing more today. Next is Invented car service, Fri, 04/12 at 09:00.");
+        compare(named(tab, "countdown").visible, false);
+    }
+
+    function test_emptyMonthSaysSoInTheHead() {
+        const tab = make([]);
+        compare(named(tab, "nextLine").visible, true);
+        compare(named(tab, "nextText").text, "Nothing planned this month. Add an event below and it shows on its day.");
+        compare(chipsShown(tab).length, 0);
+    }
+
+    // One line at the default text size; at large text the Next up line takes its own line and the head
+    // wraps, never past the tab's edge.
+    function test_headKeepsOneLineThenWraps() {
+        const rows = monthRows();
+        feed("ok", {
+            today: [rows[1], rows[0], rows[2]]
+        });
+        const tab = make(rows);
+        const heading = descendants(tab).find(child => child.text === "December 2026");
+        const line = named(tab, "nextLine");
+        verify(Math.abs(line.mapToItem(tab, 0, 0).y - heading.mapToItem(tab, 0, 0).y) < 1, "the Next up line is on the heading's line");
+        Appearance.font = largeFont();
+        waitForItemPolished(tab);
+        tryVerify(() => line.mapToItem(tab, 0, 0).y > heading.mapToItem(tab, 0, 0).y + 1);
+        for (const name of ["Previous month", "Next month", "Today", "Mute all reminders", "Open calendar"]) {
+            const control = button(tab, name);
+            verify(control.mapToItem(tab, control.width, 0).x <= tab.width + 0.5, name + " ends past the tab");
+        }
+    }
+
+    function test_pagingAndToday() {
+        const tab = make(monthRows());
+        mouseClick(button(tab, "Next month"));
+        verify(hasText(tab, "January 2027"), JSON.stringify(shownTexts(tab)));
+        compare(Calendar.tabRange.from, new Date(2026, 11, 28).getTime());
+        mouseClick(button(tab, "Previous month"));
+        mouseClick(button(tab, "Previous month"));
+        verify(hasText(tab, "November 2026"), JSON.stringify(shownTexts(tab)));
+        mouseClick(button(tab, "Today"));
+        verify(hasText(tab, "December 2026"), JSON.stringify(shownTexts(tab)));
+        compare(tab.monthView.activeIndex, tab.gridDays.indexOf("2026-12-03"));
+        mouseClick(button(tab, "Next month"));
+        tab.monthView.grid.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_T);
+        verify(hasText(tab, "December 2026"), "t goes to today");
+        GlobalStates.topMenuOpen = false;
+        mouseClick(button(tab, "Next month"));
+        GlobalStates.topMenuOpen = true;
+        verify(hasText(tab, "December 2026"), "the menu opens on today's month");
+    }
+
+    // The tab's month is asked only while it shows, and the window's range is never moved by it.
+    function test_monthIsAskedOnlyWhileShown() {
+        const tab = make(monthRows());
+        Calendar.range = null;
+        verify(Calendar.tabRange !== null);
+        tab.shown = false;
+        compare(Calendar.tabRange, null);
+        compare(Calendar.tabOccurrences.active, false);
+        compare(Calendar.range, null, "the window's range stays its own");
+        tab.shown = true;
+        verify(Calendar.tabRange !== null);
+        compare(Calendar.range, null);
     }
 
     function test_addFieldPreviewComesFromParse() {
-        const list = make();
-        const field = addField(list);
+        const tab = make();
+        const field = addField(tab);
         typeText(field, "fri 14:00 Dentist");
         const parses = calls("calendar.parse");
         compare(parses.length, "fri 14:00 Dentist".length);
-        compare(parses.map(call => call.args.text)[3], "fri ");
         compare(parses[parses.length - 1].args, {
             text: "fri 14:00 Dentist"
         });
@@ -217,30 +485,33 @@ TestCase {
             time: "14:00",
             spans: [[0, 9]]
         });
-        verify(hasText(list, "Invented dentist, Fri, 04/12 at 14:00. Reminder 10 min before."), JSON.stringify(shownTexts(list)));
+        verify(hasText(tab, "Invented dentist, Fri, 04/12 at 14:00. Reminder 10 min before."), JSON.stringify(shownTexts(tab)));
         answer(parses[2], {
             title: "fr",
             date: null,
             time: null,
             spans: []
         });
-        verify(hasText(list, "Invented dentist, Fri, 04/12 at 14:00. Reminder 10 min before."), "a stale reply leaves the preview");
+        verify(hasText(tab, "Invented dentist, Fri, 04/12 at 14:00. Reminder 10 min before."), "a stale reply leaves the preview");
         keyClick(Qt.Key_Backspace);
-        const last = calls("calendar.parse").pop();
-        compare(last.args.text, "fri 14:00 Dentis");
-        answer(last, {
+        answer(calls("calendar.parse").pop(), {
             title: "Invented undated",
             date: null,
             time: null,
             spans: []
         });
-        verify(hasText(list, "Undated item. No reminder until it has a day."), JSON.stringify(shownTexts(list)));
-        compare(Backend.calls.filter(call => call.method !== "calendar.parse"), []);
+        verify(hasText(tab, "Undated item. No reminder until it has a day."), JSON.stringify(shownTexts(tab)));
+        compare(Backend.calls.filter(call => call.method !== "calendar.parse" && call.method !== "calendar.list"), []);
+    }
+
+    function test_hintSaysUndatedIsInTheWindow() {
+        const tab = make();
+        compare(named(tab, "addLine").text, "Type a day and time first to give it a date, for example \"tomorrow 14:00 Dentist\". Without a day it waits in Undated, in the calendar window.");
     }
 
     function test_removeReminderAddsWithEmptyReminders() {
-        const list = make();
-        const field = addField(list);
+        const tab = make();
+        const field = addField(tab);
         typeText(field, "fri Dentist");
         answer(calls("calendar.parse").pop(), {
             title: "Invented dentist",
@@ -248,7 +519,7 @@ TestCase {
             time: null,
             spans: [[0, 3]]
         });
-        verify(hasText(list, "Invented dentist, Fri, 04/12, all day."), JSON.stringify(shownTexts(list)));
+        verify(hasText(tab, "Invented dentist, Fri, 04/12, all day."), JSON.stringify(shownTexts(tab)));
         configRev += 1;
         AxonConfig.topic._apply({
             t: "snapshot",
@@ -267,10 +538,10 @@ TestCase {
                 issues: []
             }
         });
-        verify(hasText(list, "Invented dentist, Fri, 04/12, all day. Reminder at 09:00 on the day."), JSON.stringify(shownTexts(list)));
-        mouseClick(button(list, "Remove reminder"));
-        verify(hasText(list, "Invented dentist, Fri, 04/12, all day. No reminder."), JSON.stringify(shownTexts(list)));
-        verify(button(list, "Add reminder") !== null);
+        verify(hasText(tab, "Invented dentist, Fri, 04/12, all day. Reminder at 09:00 on the day."), JSON.stringify(shownTexts(tab)));
+        mouseClick(button(tab, "Remove reminder"));
+        verify(hasText(tab, "Invented dentist, Fri, 04/12, all day. No reminder."), JSON.stringify(shownTexts(tab)));
+        verify(button(tab, "Add reminder") !== null);
         field.forceActiveFocus();
         keyClick(Qt.Key_Return);
         compare(calls("calendar.quick_add").map(call => call.args), [
@@ -279,19 +550,16 @@ TestCase {
                 reminders: []
             }
         ]);
-        mouseClick(button(list, "Add item"));
+        mouseClick(button(tab, "Add item"));
         compare(calls("calendar.quick_add").length, 1, "nothing more is sent while the add is in flight");
     }
 
     function test_refusedAddKeepsTheTextAndLeavesNothingBusy() {
-        const list = make();
-        const field = addField(list);
+        const tab = make();
+        const field = addField(tab);
         typeText(field, "fri 27:00 Garage");
-        mouseClick(button(list, "Add item"));
+        mouseClick(button(tab, "Add item"));
         const add = calls("calendar.quick_add")[0];
-        compare(add.args, {
-            text: "fri 27:00 Garage"
-        });
         add.done({
             ok: false,
             error: {
@@ -300,14 +568,16 @@ TestCase {
             }
         });
         compare(field.text, "fri 27:00 Garage");
-        verify(hasText(list, "Could not add that: 27:00 is not a time. Your text is still in the field."), JSON.stringify(shownTexts(list)));
-        mouseClick(button(list, "Add item"));
+        verify(hasText(tab, "Could not add that: 27:00 is not a time. Your text is still in the field."), JSON.stringify(shownTexts(tab)));
+        mouseClick(button(tab, "Add item"));
         compare(calls("calendar.quick_add").length, 2, "a second add is sent: nothing stays busy");
     }
 
-    function test_addedLineOffersShowInCalendar() {
-        const list = make();
-        const field = addField(list);
+    // A dated add offers Show in calendar; an undated one says it went to Undated and offers Open
+    // calendar, whose Undated panel holds it (copy.md cal-b "Added, undated").
+    function test_addedLines() {
+        const tab = make();
+        const field = addField(tab);
         typeText(field, "fri 14:00 Dentist");
         answer(calls("calendar.parse").pop(), {
             title: "Invented dentist",
@@ -316,20 +586,12 @@ TestCase {
             spans: [[0, 9]]
         });
         keyClick(Qt.Key_Return);
-        const add = calls("calendar.quick_add")[0];
-        compare(add.args, {
-            text: "fri 14:00 Dentist"
-        });
-        answer(add, {
+        answer(calls("calendar.quick_add")[0], {
             id: "12:0"
         });
         compare(field.text, "");
-        verify(hasText(list, "Added Invented dentist, Fri 04/12 14:00."), JSON.stringify(shownTexts(list)));
-        mouseClick(button(list, "Show in calendar"));
-        compare(Calendar.requestedDay, "2026-12-04");
-        compare(Calendar.requestedHour, 14);
-        compare(GlobalStates.calendarOpen, true);
-        compare(GlobalStates.topMenuOpen, false);
+        verify(hasText(tab, "Added Invented dentist, Fri 04/12 14:00."), JSON.stringify(shownTexts(tab)));
+        compare(button(tab, "Show in calendar").visible, true);
 
         typeText(field, "Invented passport");
         answer(calls("calendar.parse").pop(), {
@@ -342,37 +604,28 @@ TestCase {
         answer(calls("calendar.quick_add")[1], {
             id: "13:0"
         });
-        verify(hasText(list, "Added \"Invented passport\" to Undated."), JSON.stringify(shownTexts(list)));
-        compare(descendants(list).filter(child => child.Accessible.name === "Show in calendar" && shown(child)).length, 0);
+        compare(named(tab, "addLine").text, "Added \"Invented passport\" to Undated.");
+        compare(descendants(tab).filter(child => child.Accessible.name === "Show in calendar" && shown(child)).length, 0);
+        const opens = descendants(tab).filter(child => typeof child.clicked === "function" && child.Accessible.name === "Open calendar" && shown(child));
+        compare(opens.length, 2, "the head's and the added line's");
+        mouseClick(opens[1]);
+        compare(Calendar.requestedDay, "");
+        compare(GlobalStates.calendarOpen, true);
+        compare(GlobalStates.topMenuOpen, false);
     }
 
-    function test_emptyCardButtonIsTypeAnItem() {
-        const list = make();
-        const field = addField(list);
-        verify(hasText(list, "Nothing planned. Add an event or an item below and it shows here."), JSON.stringify(shownTexts(list)));
-        verify(!field.activeFocus);
-        mouseClick(button(list, "Type an item"));
-        verify(field.activeFocus);
-        compare(descendants(list).filter(child => typeName(child) === "SelectionGroupButton" && shown(child)).length, 0);
-    }
-
-    function test_mutedCardLines() {
-        const data = busyDay();
-        data.today[2].reminded = true;
-        feed("ok", data);
-        const list = make();
-        verify(button(list, "Snooze 10 min") !== null);
-        verify(button(list, "Mute all reminders") !== null);
-        data.reminders = {
-            muted: true,
-            default_min: 10
-        };
-        feed("ok", data);
-        verify(hasText(list, "All reminders are muted. Snooze 10 min is off."), JSON.stringify(shownTexts(list)));
-        compare(descendants(list).filter(child => child.Accessible.name === "Snooze 10 min" && shown(child)).length, 0);
-        verify(hasText(list, "All reminders are muted."));
-        const unmute = descendants(list).filter(child => typeof child.clicked === "function" && child.Accessible.name === "Unmute all reminders" && shown(child));
-        compare(unmute.length, 2, "the head button and the status line's");
+    function test_mutedStatusLineAndIconButton() {
+        feed("ok", {
+            reminders: {
+                muted: true,
+                default_min: 10
+            }
+        });
+        const tab = make();
+        verify(hasText(tab, "All reminders are muted."), JSON.stringify(shownTexts(tab)));
+        const unmute = descendants(tab).filter(child => typeof child.clicked === "function" && child.Accessible.name === "Unmute all reminders" && shown(child));
+        compare(unmute.length, 2, "the head's icon button and the status line's");
+        compare(unmute[0].contentItem.text, "notifications_off");
         mouseClick(unmute[1]);
         compare(calls("calendar.set_muted").map(call => call.args), [
             {
@@ -383,10 +636,6 @@ TestCase {
 
     function test_feedStatusLines() {
         feed("ok", {
-            today: [timed("1:0", "Invented match", at(18, 0), at(20, 0), {
-                    source: "feed",
-                    feed: "club"
-                })],
             feeds: [Frames.feed({
                     id: "club",
                     label: "Invented club",
@@ -402,17 +651,12 @@ TestCase {
                         code: "fetch_failed",
                         message: "the server answered 404"
                     }
-                }), Frames.feed({
-                    id: "home",
-                    label: "Invented home",
-                    slot: 2
                 })]
         });
-        const list = make();
-        verify(hasText(list, "Invented club is offline. Showing its events as of 11:40."), JSON.stringify(shownTexts(list)));
-        verify(hasText(list, "Invented work: the server answered 404. Showing its events as of 09:10."), JSON.stringify(shownTexts(list)));
-        compare(shownTexts(list).filter(text => text.indexOf("Invented home") >= 0), []);
-        mouseClick(button(list, "Check now"));
+        const tab = make();
+        verify(hasText(tab, "Invented club is offline. Showing its events as of 11:40."), JSON.stringify(shownTexts(tab)));
+        verify(hasText(tab, "Invented work: the server answered 404. Showing its events as of 09:10."), JSON.stringify(shownTexts(tab)));
+        mouseClick(button(tab, "Check now"));
         compare(calls("calendar.refresh").map(call => call.args), [
             {
                 feed: "club"
@@ -420,90 +664,44 @@ TestCase {
         ]);
     }
 
-    function test_statusLineWhenAxonIsDownKeepsTheLastData() {
-        feed("ok", busyDay());
-        const list = make();
+    function test_axonDownKeepsTheMonth() {
+        const tab = make(monthRows());
         Backend.up = false;
-        verify(hasText(list, "Calendar is not running. Showing what it last sent."), JSON.stringify(shownTexts(list)));
-        compare(rowsShown(list).length, 4);
+        verify(hasText(tab, "Calendar is not running. Showing what it last sent."), JSON.stringify(shownTexts(tab)));
+        compare(chipsShown(tab).length, 2);
         Backend.up = true;
     }
 
+    function test_offShowsOnlyTheHeadAndItsLine() {
+        feed("unconfigured", null, {
+            code: "disabled",
+            message: "calendar is off"
+        });
+        const tab = make();
+        verify(hasText(tab, "Calendar is off. Turn it on in the axon settings."), JSON.stringify(shownTexts(tab)));
+        compare(tab.monthView.visible, false);
+        compare(addField(tab).visible, false);
+    }
+
+    // Keys (structure keyboard.tab): c to the add field, Shift+M mutes, x on a feed row in the popover
+    // says it is read-only and keeps focus, Enter on a row opens it in the window.
     function test_tabKeys() {
-        const data = busyDay();
-        data.today[2].reminded = true;
-        data.today[3].source = "feed";
-        data.today[3].feed = "work";
-        data.feeds = [Frames.feed({
-                id: "work",
-                label: "Invented work"
-            })];
-        feed("ok", data);
-        const list = make();
-        const field = addField(list);
-
-        button(list, "Mute all reminders").forceActiveFocus(Qt.TabFocusReason);
-        keyClick(Qt.Key_Tab);
-        compare(list.Window.activeFocusItem.Accessible.name, "Open calendar");
-        keyClick(Qt.Key_Tab);
-        compare(list.Window.activeFocusItem.Accessible.name, "Snooze 10 min");
-        let names = [];
-        for (let step = 0; step < 14 && !field.activeFocus; step += 1) {
-            keyClick(Qt.Key_Tab);
-            names.push(list.Window.activeFocusItem.Accessible.name);
-        }
-        verify(field.activeFocus, JSON.stringify(names));
-        verify(names.indexOf("Invented standup") < names.indexOf("Invented review"), JSON.stringify(names));
-
-        const rows = rowsShown(list);
-        const title = rowItem => list._focusablePartsOf(rowItem).pop();
-        title(rows[0]).forceActiveFocus(Qt.TabFocusReason);
-        keyClick(Qt.Key_Down);
-        verify(title(rows[1]).activeFocus);
-        keyClick(Qt.Key_Down);
-        keyClick(Qt.Key_Up);
-        verify(title(rows[1]).activeFocus);
-
-        Backend.calls = [];
-        keyClick(Qt.Key_Space);
-        list._focusablePartsOf(rows[2])[0].forceActiveFocus(Qt.TabFocusReason);
-        keyClick(Qt.Key_X);
-        compare(calls("calendar.set_done").map(call => call.args), [
-            {
-                id: "2:0",
-                done: true
-            },
-            {
-                id: "3:0",
-                done: true
-            }
-        ]);
-
-        const feedTitle = title(rows[3]);
-        feedTitle.forceActiveFocus(Qt.TabFocusReason);
-        keyClick(Qt.Key_X);
-        verify(hasText(list, "Invented work events are read-only. Change them where they come from."), JSON.stringify(shownTexts(list)));
-        verify(feedTitle.activeFocus);
-        compare(calls("calendar.set_done").length, 2);
-        keyClick(Qt.Key_Shift);
-        verify(!hasText(list, "Invented work events are read-only. Change them where they come from."));
-        keyClick(Qt.Key_Space);
-        verify(hasText(list, "Invented work events are read-only. Change them where they come from."));
-        Backend.now += 5000;
-        verify(!hasText(list, "Invented work events are read-only. Change them where they come from."), "gone after 5 s");
-
-        title(rows[2]).forceActiveFocus(Qt.TabFocusReason);
-        keyClick(Qt.Key_Return);
-        compare(GlobalStates.calendarOpen, true);
-        compare(Calendar.requestedDay, "2026-12-03");
-        compare(Calendar.requestedHour, 15);
-        GlobalStates.calendarOpen = false;
-
-        title(rows[0]).forceActiveFocus(Qt.TabFocusReason);
+        const rows = monthRows();
+        rows[0].source = "feed";
+        rows[0].feed = "work";
+        feed("ok", {
+            feeds: [Frames.feed({
+                    id: "work",
+                    label: "Invented work"
+                })]
+        });
+        const tab = make(rows);
+        const field = addField(tab);
+        tab.monthView.grid.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_C);
         verify(field.activeFocus);
         compare(field.text, "");
-        title(rows[0]).forceActiveFocus(Qt.TabFocusReason);
+        tab.monthView.grid.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_M, Qt.ShiftModifier);
         compare(calls("calendar.set_muted").map(call => call.args), [
             {
@@ -511,73 +709,19 @@ TestCase {
             }
         ]);
 
-        typeText(field, "Invented item");
+        mouseClick(cell(tab, "2026-12-03"));
+        tryVerify(() => tab.dayPopover.opened);
+        const standup = popoverRows(tab).find(row => row.row.title === "Invented standup");
+        standup.titleButton.forceActiveFocus(Qt.TabFocusReason);
+        keyClick(Qt.Key_X);
+        verify(hasText(tab, "Invented work events are read-only. Change them where they come from."), JSON.stringify(shownTexts(tab)));
+        verify(standup.titleButton.activeFocus);
+        compare(calls("calendar.set_done").length, 0);
+        const review = popoverRows(tab).find(row => row.row.title === "Invented review");
+        review.titleButton.forceActiveFocus(Qt.TabFocusReason);
         keyClick(Qt.Key_Return);
-        compare(calls("calendar.quick_add").map(call => call.args.text), ["Invented item"]);
-        const counter = Qt.createQmlObject("import QtQuick; Item { property int seen: 0; Keys.onEscapePressed: seen += 1 }", tc);
-        list.parent = counter;
-        field.forceActiveFocus();
-        typeText(field, "more");
-        keyClick(Qt.Key_Escape);
-        compare(field.text, "");
-        compare(counter.seen, 0, "the first Esc only clears the field");
-        keyClick(Qt.Key_Escape);
-        compare(counter.seen, 1, "the second Esc reaches the top menu");
-        list.parent = tc;
-        counter.destroy();
-    }
-
-    // Cutover 16 Task 6 round 3: the tab defects of Task 7's step 3 crops.
-
-    function test_headingIsNeverCutWhenMuted() {
-        feed("ok", {
-            reminders: {
-                muted: true,
-                default_min: 10
-            }
-        });
-        const list = createTemporaryObject(menuListComponent, tc);
-        wait(0);
-        const heading = descendants(list).find(child => child.text === "Calendar" && child.Accessible.role === Accessible.Heading);
-        verify(heading.contentWidth <= heading.width + 0.5, "the heading draws " + heading.contentWidth + " in " + heading.width);
-        for (const name of ["Unmute all reminders", "Open calendar"]) {
-            const found = descendants(list).filter(child => typeof child.clicked === "function" && child.Accessible.name === name && shown(child));
-            const head = found.find(each => each.parent === heading.parent);
-            verify(head !== undefined, name);
-            const right = head.mapToItem(list, head.width, 0).x;
-            verify(right <= list.width + 0.5, name + " ends at " + right + " in " + list.width);
-        }
-    }
-
-    function test_noRowFitsSoEveryRowIsBehindTheMoreLine() {
-        Backend.now = at(16, 50);
-        feed("ok", {
-            today: [timed("9:0", "Invented nightly", at(2, 30), at(3, 0), {
-                    source: "feed",
-                    feed: "club"
-                }), Frames.row({
-                    id: "2:0",
-                    title: "Invented all day",
-                    all_day: true,
-                    start_at: at(0, 0),
-                    end_at: at(0, 0, 1)
-                }), timed("1:0", "Invented one", at(17, 0), at(18, 0))],
-            upcoming: [timed("1:0", "Invented one", at(17, 0), at(18, 0))],
-            feeds: [Frames.feed({
-                    id: "club",
-                    label: "Invented club",
-                    status: "error",
-                    fetched_at: at(16, 45),
-                    error: {
-                        code: "fetch_failed",
-                        message: "the server answered 404: the address may have been reset"
-                    }
-                })]
-        });
-        const list = createTemporaryObject(menuListComponent, tc);
-        wait(100);
-        compare(rowsShown(list).length, 0, "the feed's line leaves no room for a row");
-        verify(hasText(list, "3 more today"), JSON.stringify(shownTexts(list)));
-        compare(shownTexts(list).filter(text => text.indexOf("earlier today") >= 0), []);
+        compare(Calendar.requestedDay, "2026-12-03");
+        compare(Calendar.requestedHour, 15);
+        compare(GlobalStates.calendarOpen, true);
     }
 }

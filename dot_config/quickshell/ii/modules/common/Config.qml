@@ -55,7 +55,7 @@ Singleton {
         }
     }
 
-    // Same 100 ms debounce as the reload and write timers in Persistent.qml.
+    // A 100 ms debounce, so a burst of file events or writes is one reload or one write.
     Timer {
         id: reloadTimer
         interval: 100
@@ -263,13 +263,6 @@ Singleton {
                 property string format: "hh:mm"
                 property string shortDateFormat: "dd/MM"
                 property string dateFormat: "ddd, dd/MM"
-                property JsonObject pomodoro: JsonObject {
-                    property string alertSound: ""
-                    property int breakTime: 300
-                    property int cyclesBeforeLongBreak: 4
-                    property int focus: 1500
-                    property int longBreak: 900
-                }
             }
 
             property JsonObject windows: JsonObject {

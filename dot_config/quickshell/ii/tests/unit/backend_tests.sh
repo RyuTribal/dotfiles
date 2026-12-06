@@ -1068,6 +1068,28 @@ else
     fi
 fi
 
+# The timer is gone (cutover 17): no file under services/, modules/ or the shell's own root names the
+# pomodoro, the stopwatch, their service and tab, the Persistent states file they kept, or a "timer" tab.
+# It must find a planted TimerService line and must not match a plain QML Timer, so a broken pattern
+# cannot pass. A failure here still runs the suites below, then fails the run.
+timer_pattern='TimerService|TimerTab|[Pp]omodoro|[Ss]topwatch|\bPersistent\b|"timer"'
+planted="$imports/planted-timer.qml"
+printf '        TimerService.togglePomodoro();\n' > "$planted"
+spared="$imports/spared-timer.qml"
+printf '    Timer {\n        id: reloadTimer\n' > "$spared"
+spared_status=0
+grep -qE "$timer_pattern" "$spared" || spared_status=$?
+timer_guard=0
+if ! grep -qE "$timer_pattern" "$planted" || [ "$spared_status" -ne 1 ]; then
+    echo "backend_tests.sh: the timer guard misses the planted TimerService line or matches a plain Timer; its pattern is broken" >&2
+    timer_guard=2
+else
+    grep -rnE --exclude-dir=tests "$timer_pattern" "$services" "$here/../../modules" "$here/../../"*.qml || timer_guard=$?
+    if [ "$timer_guard" -ne 1 ]; then
+        echo "services/, modules/ or the shell root: a name of the old timer was found, or a file is unreadable (grep status $timer_guard)" >&2
+    fi
+fi
+
 # The calendar facade never logs: a call's args can hold a feed's private link (subscribe), so neither
 # Calendar.qml nor calendar.js calls console at all; only grep's status 1 (no match) passes.
 calendar_console=0
@@ -1130,7 +1152,7 @@ done
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import "$clipboard_root" \
     -input "$here/tst_search_calendar.qml" || status=1
 if [ "$network_guard" -ne 1 ] || [ "$bluetooth_guard" -ne 1 ] || [ "$tray_guard" -ne 1 ] || [ "$weather_guard" -ne 1 ] ||
-    [ "$clipboard_guard" -ne 1 ] || [ "$todo_guard" -ne 1 ] || [ "$calendar_console" -ne 1 ]; then
+    [ "$clipboard_guard" -ne 1 ] || [ "$todo_guard" -ne 1 ] || [ "$timer_guard" -ne 1 ] || [ "$calendar_console" -ne 1 ]; then
     status=1
 fi
 exit "$status"

@@ -1,9 +1,9 @@
+pragma Singleton
+pragma ComponentBehavior: Bound
 import qs
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-pragma Singleton
-pragma ComponentBehavior: Bound
 
 Singleton {
     id: root
@@ -19,8 +19,8 @@ Singleton {
     property bool superDown: false
     property bool superReleaseMightTrigger: true
     property bool topMenuOpen: false
-    // One-shot tab-jump target for the top menu: set to a tab name ("media",
-    // "calendar", "timer", "stats") to have TopMenuContent.qml switch to it,
+    // One-shot tab-jump target for the top menu: set to a tab id ("media",
+    // "calendar", "stats") to have TopMenuContent.qml switch to it,
     // then reset to "" immediately after being consumed. See TopMenu.qml's
     // IpcHandler.openTab and TopMenuContent.qml's Connections.
     property string topMenuTab: ""
@@ -32,10 +32,10 @@ Singleton {
         description: "Hold to show workspace numbers, release to show icons"
 
         onPressed: {
-            root.superDown = true
+            root.superDown = true;
         }
         onReleased: {
-            root.superDown = false
+            root.superDown = false;
         }
     }
 }

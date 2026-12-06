@@ -74,14 +74,6 @@ TestCase {
         compare(B.mediaPosition(noLength, 1000 + hour), 1000 + hour);
     }
 
-    function test_remainingAndElapsed() {
-        compare(B.remaining(10000, 4000), 6000);
-        compare(B.remaining(4000, 10000), 0);
-
-        compare(B.elapsed({ started_at: 1000, elapsed_ms: null }, 5000), 4000);
-        compare(B.elapsed({ started_at: null, elapsed_ms: 83450 }, 99999), 83450);
-    }
-
     function test_ageText() {
         const monday = new Date(2026, 9, 26, 12, 0, 0).getTime();
 

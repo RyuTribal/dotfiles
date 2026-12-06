@@ -14,15 +14,28 @@ Item {
     // Replaces the old file's sidebarPadding, which was scoped to the removed
     // left sidebar and doesn't apply here.
     property int topMenuPadding: 15
-    property var tabButtonList: [
-        {"icon": "music_note", "name": Translation.tr("Media")},
-        {"icon": "calendar_month", "name": Translation.tr("Calendar")},
-        {"icon": "schedule", "name": Translation.tr("Timer")},
-        {"icon": "monitoring", "name": Translation.tr("Stats")}
+    // The tabs in strip order: `id` is the name the tab-jump API takes, `label` what the strip shows.
+    // No translated text in here, so a language change never rebuilds the pages made from it.
+    readonly property var tabs: [
+        {
+            "id": "media",
+            "icon": "music_note",
+            "label": "Media",
+            "page": mediaTab
+        },
+        {
+            "id": "calendar",
+            "icon": "calendar_month",
+            "label": "Calendar",
+            "page": calendarTab
+        },
+        {
+            "id": "stats",
+            "icon": "monitoring",
+            "label": "Stats",
+            "page": statsTab
+        }
     ]
-    // Name->index map for the tab-jump API (GlobalStates.topMenuTab), kept in
-    // the same order as tabButtonList above.
-    readonly property var tabNameList: ["media", "calendar", "timer", "stats"]
     property int selectedTab: 0
 
     // Tab-jump API: `qs ipc call topMenu openTab <name>` (see TopMenu.qml)
@@ -32,8 +45,9 @@ Item {
     Connections {
         target: GlobalStates
         function onTopMenuTabChanged() {
-            if (GlobalStates.topMenuTab === "") return;
-            const index = root.tabNameList.indexOf(GlobalStates.topMenuTab);
+            if (GlobalStates.topMenuTab === "")
+                return;
+            const index = root.tabs.findIndex(tab => tab.id === GlobalStates.topMenuTab);
             if (index !== -1) {
                 root.selectedTab = index;
             } else {
@@ -50,16 +64,16 @@ Item {
     Keys.onPressed: event => {
         if (event.modifiers === Qt.ControlModifier) {
             if (event.key === Qt.Key_PageDown) {
-                root.selectedTab = Math.min(root.selectedTab + 1, root.tabButtonList.length - 1);
+                root.selectedTab = Math.min(root.selectedTab + 1, root.tabs.length - 1);
                 event.accepted = true;
             } else if (event.key === Qt.Key_PageUp) {
                 root.selectedTab = Math.max(root.selectedTab - 1, 0);
                 event.accepted = true;
             } else if (event.key === Qt.Key_Tab) {
-                root.selectedTab = (root.selectedTab + 1) % root.tabButtonList.length;
+                root.selectedTab = (root.selectedTab + 1) % root.tabs.length;
                 event.accepted = true;
             } else if (event.key === Qt.Key_Backtab) {
-                root.selectedTab = (root.selectedTab - 1 + root.tabButtonList.length) % root.tabButtonList.length;
+                root.selectedTab = (root.selectedTab - 1 + root.tabs.length) % root.tabs.length;
                 event.accepted = true;
             }
         }
@@ -73,7 +87,10 @@ Item {
 
         PrimaryTabBar { // Tab strip
             id: tabBar
-            tabButtonList: root.tabButtonList
+            tabButtonList: root.tabs.map(tab => ({
+                        "icon": tab.icon,
+                        "name": Translation.tr(tab.label)
+                    }))
             externalTrackedTab: root.selectedTab
             function onCurrentIndexChanged(currentIndex) {
                 root.selectedTab = currentIndex;
@@ -103,7 +120,7 @@ Item {
                 }
             }
 
-            contentChildren: [mediaTab.createObject(), calendarTab.createObject(), timerTab.createObject(), statsTab.createObject()]
+            contentChildren: root.tabs.map(tab => tab.page.createObject())
         }
 
         Component {
@@ -113,10 +130,6 @@ Item {
         Component {
             id: calendarTab
             CalendarTab {}
-        }
-        Component {
-            id: timerTab
-            TimerTab {}
         }
         Component {
             id: statsTab

@@ -48,20 +48,6 @@ function isAvailable(status) {
     return status !== "waiting" && status !== "unconfigured";
 }
 
-// Time left until an absolute deadline (pomodoro ends_at, claude resets_at).
-function remaining(endsAt, now) {
-    return Math.max(0, endsAt - now);
-}
-
-// Stopwatch time (section 32): counted from started_at while it runs, else
-// the elapsed_ms it was paused at. Never negative, even right after the wall
-// clock stepped back.
-function elapsed(stopwatch, now) {
-    if (stopwatch.started_at !== null)
-        return Math.max(0, now - stopwatch.started_at);
-    return stopwatch.elapsed_ms;
-}
-
 // Time since boot from the system topic's boot_at, or null when boot_at is
 // unknown (null while /proc/stat has no readable btime). A wall clock step can
 // make it negative for a moment; uptimeText reads that as 0.

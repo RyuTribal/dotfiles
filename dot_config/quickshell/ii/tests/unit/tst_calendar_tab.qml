@@ -927,7 +927,6 @@ TestCase {
     // The month turn is the top menu's tab switch: started together, the month's page and the tab's page
     // both move through the middle and take as long, on the same
     // page move read from both views as they run. The month starts at most two frames later: its slide
-    // waits for the frame with the turn's changes to be on screen (PeriodPager).
     function test_monthTurnMovesAsTheTabSwitch() {
         const menu = createTemporaryObject(menuComponent, tc);
         verify(menu !== null);

@@ -34,9 +34,6 @@ FocusScope {
         byId[feed.id] = feed;
         return byId;
     }, {})
-    // The shown view's pages, each with a list of its own (Calendar.windowPages): their rows, and whether
-    // they are their range's answer. A range asked for while axon is down, or whose reply has not come,
-    // has none, which is not "nothing planned".
     readonly property var pageRows: Calendar.windowPages.map(list => list.items.filter(row => !hidden[row.feed ?? "local"]))
     readonly property var pageKnown: Calendar.windowPages.map(list => list.known)
     readonly property var noPages: [[], [], []]
@@ -197,7 +194,6 @@ FocusScope {
         show(view, today, new Date(Backend.now).getHours(), true);
     }
 
-    // A move to another period of the view shown turns one page toward it, unless `still`, as on arriving.
     function show(view, day, hour, still) {
         clearFlash();
         const turn = !still && shown && view === root.view ? CalendarText.rangeOf(view, day).from - CalendarText.rangeOf(view, root.day).from : 0;
@@ -244,7 +240,6 @@ FocusScope {
         show(view, root.day, weekView.activeHour);
     }
 
-    // Focus in the Agenda's page goes with the page the turn brings.
     function page(step) {
         clearFlash();
         const to = Days.page(view, day, step);
@@ -452,8 +447,7 @@ FocusScope {
 
     onViewChanged: _askPages()
 
-    // The shown view's pages while the window shows: the period shown and the periods either side, asked
-    // ahead. The view is named, not read from currentView: on a switch this runs before that follows.
+    // Names the view rather than reading currentView: on a switch this runs before currentView follows.
     function _askPages() {
         const days = ({
                 week: weekView,

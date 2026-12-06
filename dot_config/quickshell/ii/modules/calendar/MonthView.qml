@@ -15,8 +15,6 @@ Item {
     property string nextId: ""
     property string today: ""
     property int activeIndex: 0
-    // The rows of each page's month, by page (Calendar.windowPages' items), and whether they are its
-    // range's answer (CalendarBody.pageKnown).
     property var pageRows: [[], [], []]
     property var pageKnown: [true, true, true]
     property bool reducedMotion: false
@@ -36,7 +34,6 @@ Item {
     signal chipActed(string kind, var row, Item opener)
     signal pageRequested(int step)
 
-    // Turns one page toward the month `change` moves to (PeriodPager.turnPage).
     function turnPage(step, change) {
         pager.turnPage(step, change);
     }

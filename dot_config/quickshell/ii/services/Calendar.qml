@@ -43,13 +43,8 @@ Singleton {
     readonly property var matchesRev: _data?.matches.rev ?? null
 
     // The views' switches: each list asks calendar.list only while its switch is on.
-    // The three pages (PeriodPager) of the top menu's Calendar tab and of the window's shown view, by
-    // page: CalendarText.rangeOf(view, day) of each page's period, null for none and for all while the
-    // view does not show. Lists of their own, so no view moves another's range; a turn moves pages, so
-    // each list keeps its period and only a page given a new one asks again.
     property var tabRanges: [null, null, null]
     property var windowPageRanges: [null, null, null]
-    // The window's pages take every page of rows, but the Agenda's, which asks for more as it is read.
     property bool windowPagesWhole: true
     property bool undatedShown: false
     property string matchQuery: ""
@@ -100,10 +95,6 @@ Singleton {
         }
     ]
 
-    // A page's list. A month grid counts every row of a day and a week draws every one, so a whole list
-    // takes every page. Its range is read as two numbers, so a new ranges array that keeps the page's
-    // period asks nothing again. Its rows are the range's answer (`known`) once a reply for the range
-    // has come and the last request was answered.
     component PageList: BackendList {
         property var range: null
         property bool whole: true

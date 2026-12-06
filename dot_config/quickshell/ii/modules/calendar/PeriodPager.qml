@@ -5,28 +5,17 @@ import "days.js" as Days
 import QtQuick
 import QtQuick.Controls
 
-// A view's periods (its weeks, months or agenda pages), as the top menu's tab strip pages its tabs:
-// three pages on a SwipeView, the shown period in the middle and the periods either side built beside
-// it with their rows, so a turn of one period only moves pages, on the style's own page move. The
-// pointer never drags it; its owner turns it. Each page (a PeriodPage) holds an instance of
-// `pageDelegate`, given the page as `periodPage`: its day (a day of its period), range, rows, whether
-// they are its range's answer, and whether it is current.
+// Pages a view's periods on three SwipeView pages; each PeriodPage holds a `pageDelegate` instance, given as `periodPage`.
 SwipeView {
     id: root
 
-    // CalendarText.rangeOf's view: what a page holds and a turn steps by (Days.page).
     required property string period
-    // A day of the period shown; "" while there is none.
     property string shownDay: ""
-    // The rows of each page's period, by page, and whether they are its range's answer.
     property var pageRows: [[], [], []]
     property var pageKnown: [true, true, true]
     property bool reducedMotion: false
     required property Component pageDelegate
-    // A day of each page's period, by page: at rest the shown period and the periods either side of it.
     readonly property var pageDays: _pageDays
-    // The page that holds the shown period, from the turn's start, before its slide has begun; its index
-    // and its delegate.
     readonly property int shownPage: {
         const page = _pageDays.findIndex(day => same(day, shownDay));
         return page >= 0 ? page : (currentItem as PeriodPage)?.index ?? 1;
@@ -40,28 +29,19 @@ SwipeView {
         return null;
     }
     readonly property Item shownContent: shownPeriodPage?.content ?? null
-    // From a turn's start until its pages stand: what would change the pages meanwhile waits for them.
     readonly property bool turning: _phase !== ""
 
     property var _pageDays: ["", "", ""]
-    // A turn's phases: "starting" until the frame with the turn's changes is on screen, "sliding" while
-    // the pages move, "landed" until the frame with the pages at rest is on screen, then "" once they
-    // stand in their places again. Each wait is two frames swapped: the second is a frame synchronised
-    // after what came before, so neither the slide's first frame nor its last carries other work.
+    // Each wait spans two frame swaps, so the slide's first and last frames carry no other work.
     property string _phase: ""
     property int _side: 0
     property int _swaps: 0
-    // While a turn's `change` moves the shown day, which the turn itself puts on a page.
     property bool _changing: false
 
     function same(day, other) {
         return day !== "" && other !== "" && Days.firstDayOf(period, day) === Days.firstDayOf(period, other);
     }
 
-    // Turns one page in the direction of `step`, however many periods `change` moves. Only a period
-    // farther than one, as Today's, is put on the page beside first. The slide starts once the frame
-    // with the turn's changes (the title, the page put beside, its owner's lines) is on screen, so the
-    // first frame of the slide never carries their cost.
     function turnPage(step, change) {
         settle();
         _changing = true;
@@ -80,7 +60,6 @@ SwipeView {
         _phase = "starting";
     }
 
-    // Ends a turn at once, as a click on a page does, so what opens beside it opens at rest.
     function settle() {
         if (_phase === "starting")
             currentIndex += _side;
@@ -89,15 +68,13 @@ SwipeView {
             _arrange();
     }
 
-    // At rest: the shown page in the middle and the periods either side on the pages beside it. A page
-    // whose period changes rebuilds here, out of view.
     function _arrange() {
         _phase = "";
         if (currentIndex === 0)
             moveItem(2, 0);
         else if (currentIndex === 2)
             moveItem(0, 2);
-        // Not sized yet, as a view that has just come into view: the view stands on its page once laid out.
+        // Before layout there is no width to position by.
         if (width > 0)
             (contentItem as ListView).positionViewAtIndex(currentIndex, ListView.Beginning);
         const days = ["", "", ""];
@@ -113,8 +90,7 @@ SwipeView {
     interactive: false
     clip: true
 
-    // Out of view, the pages wait to follow the shown day until they show again, so they never rebuild
-    // under another view's turn.
+    // Hidden views skip arranging, so they never rebuild under another view's turn.
     onShownDayChanged: {
         if (!_changing && _phase === "" && count === 3 && visible)
             _arrange();
@@ -123,7 +99,6 @@ SwipeView {
         if (visible && _phase === "" && count === 3 && !same((currentItem as PeriodPage).day, shownDay))
             _arrange();
     }
-    // The pages are all empty at first: the middle one shows the period.
     onCountChanged: {
         if (count === 3) {
             currentIndex = 1;
@@ -131,8 +106,7 @@ SwipeView {
         }
     }
 
-    // The slide ends on the frame the view stands where the shown page is. Checked each frame, not on
-    // contentX changes: a view resized during the slide places the page after its last contentX change.
+    // Polled per frame, not on contentX: a resize during the slide moves the page after contentX's last change.
     FrameAnimation {
         running: root._phase === "sliding"
         onTriggered: {
@@ -143,8 +117,7 @@ SwipeView {
         }
     }
 
-    // A wait asks for each frame it counts: its phase changes nothing on screen, so a window with nothing
-    // else to draw would show no frame, and the pages would wait for the next thing drawn.
+    // The phase changes nothing on screen, so an idle window draws no frame to count; ask for one.
     on_PhaseChanged: {
         if (_phase === "starting" || _phase === "landed")
             Window.window?.update();
@@ -179,7 +152,6 @@ SwipeView {
         readonly property bool current: SwipeView.isCurrentItem
         readonly property string day: root._pageDays[index]
         readonly property var range: day === "" ? null : CalendarText.rangeOf(root.period, day)
-        // Held while the pages turn: what arrives meanwhile waits for them to stand.
         property var rows: []
         property bool known: true
         property Item content: null

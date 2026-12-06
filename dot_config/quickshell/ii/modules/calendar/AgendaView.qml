@@ -14,8 +14,6 @@ Item {
     property string nextId: ""
     property string today: ""
     property double now: Backend.now
-    // The rows of each page's days, by page (Calendar.windowPages' items), whether they are its range's
-    // answer (CalendarBody.pageKnown), and how many its range holds, of which the rows are the first.
     property var pageRows: [[], [], []]
     property var pageKnown: [true, true, true]
     property var pageTotals: [0, 0, 0]
@@ -23,7 +21,6 @@ Item {
     readonly property int spanDays: 90
     readonly property alias pageDays: pager.pageDays
     readonly property alias shownPage: pager.shownPage
-    // The shown page, its entries and its list.
     readonly property AgendaPage shown: pager.shownContent as AgendaPage
     readonly property var entries: shown?.entries ?? []
     readonly property bool empty: shown?.empty ?? false
@@ -34,7 +31,6 @@ Item {
     signal rowTicked(var row)
     signal rowReadOnly(var row)
 
-    // Turns one page toward the days `change` moves to (PeriodPager.turnPage).
     function turnPage(step, change) {
         pager.turnPage(step, change);
     }
@@ -96,7 +92,6 @@ Item {
         return list;
     }
 
-    // The entry of the shown page's list that holds the focus, or -1.
     function focusedIndex() {
         let item = root.Window.activeFocusItem;
         while (item !== null && item.entryIndex === undefined)
@@ -155,7 +150,6 @@ Item {
         return true;
     }
 
-    // The agenda's pages, each its days, on the top menu's own paging, so a turn here is its tab switch.
     PeriodPager {
         id: pager
         anchors.fill: parent
@@ -167,7 +161,6 @@ Item {
         pageDelegate: agendaPage
     }
 
-    // A page: its days' entries, or its empty state. A page given other days starts at their top.
     Component {
         id: agendaPage
 
@@ -181,14 +174,10 @@ Item {
         readonly property string day: periodPage.day
         readonly property var rows: periodPage.rows
         readonly property bool known: periodPage.known
-        // How many rows the range holds, held as the rows are while the pages turn; the time, held too and
-        // while the view is out of sight.
         property int total: 0
         property double now
         readonly property bool more: rows.length < total
         readonly property string lastDay: day === "" ? "" : more && rows.length > 0 ? CalendarText.dayOf(rows[rows.length - 1].start_at) : Days.shiftDay(day, root.spanDays - 1)
-        // Without an answer for the range, no week is known to be free: no gap line and no empty state. Only
-        // the page that holds today places its now line, so only its entries follow the time.
         readonly property var entries: known && day !== "" ? root.entriesOf(rows, day, lastDay, root.today, day <= root.today && root.today <= lastDay ? now : 0, more) : []
         readonly property bool empty: known && rows.length === 0 && !more
         readonly property alias list: list

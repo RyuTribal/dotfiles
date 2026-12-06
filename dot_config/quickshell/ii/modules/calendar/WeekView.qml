@@ -17,12 +17,9 @@ Item {
     property double now: Backend.now
     property int activeIndex: 0
     property int activeHour: 8
-    // The rows of each page's week, by page (Calendar.windowPages' items), and whether they are its
-    // range's answer (CalendarBody.pageKnown).
     property var pageRows: [[], [], []]
     property var pageKnown: [true, true, true]
     property bool reducedMotion: false
-    // How far the hours are scrolled, the same on every page, so a turn keeps the hour in view.
     property real hourY: 8 * 48
     readonly property string monday: Days.mondayOf(day)
     readonly property var weekDays: Days.daysFrom(monday, 7)
@@ -32,7 +29,6 @@ Item {
     readonly property alias grid: grid
     readonly property alias pageDays: pager.pageDays
     readonly property alias shownPage: pager.shownPage
-    // The shown page and its parts.
     readonly property WeekPage shown: pager.shownContent as WeekPage
     readonly property Flickable hours: shown?.hours ?? null
     readonly property TimeGrid timeGrid: shown?.timeGrid ?? null
@@ -42,7 +38,6 @@ Item {
     signal slotRequested(var slot, Item opener)
     signal chipActed(string kind, var row, Item opener)
 
-    // Turns one page toward the week `change` moves to (PeriodPager.turnPage).
     function turnPage(step, change) {
         pager.turnPage(step, change);
     }
@@ -100,7 +95,6 @@ Item {
         return result.join(", ");
     }
 
-    // Its line keeps its room in every week, so a turn into or out of an empty week moves no page.
     Item {
         id: emptyLine
         width: parent.width
@@ -115,7 +109,6 @@ Item {
         }
     }
 
-    // The weeks' pages, on the top menu's own paging, so a turn here is its tab switch.
     PeriodPager {
         id: pager
         anchors.top: emptyLine.bottom
@@ -130,8 +123,6 @@ Item {
         pageDelegate: weekPage
     }
 
-    // A page: the week's heads, its all-day strip and its hours. A free time takes a click only on the
-    // current page; a chip acts on its row from any page.
     Component {
         id: weekPage
 
@@ -147,8 +138,6 @@ Item {
         readonly property int todayIndex: weekDays.indexOf(root.today)
         readonly property var parts: range === null ? [] : Days.overlap(Days.timedParts(periodPage.rows, range.from, range.to))
         readonly property var allDayByDay: range === null ? [] : weekDays.map(each => periodPage.rows.filter(row => row.all_day && Days.daysOfRow(row, range.from, range.to).includes(each)))
-        // The time, held while the pages turn, so the now line never moves under a slide, and while the
-        // view is out of sight.
         property double now
         readonly property alias hours: hours
         readonly property alias timeGrid: timeGrid

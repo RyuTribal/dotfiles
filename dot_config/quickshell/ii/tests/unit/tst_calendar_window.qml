@@ -176,7 +176,6 @@ TestCase {
             collect(item.contentItem, test, into);
     }
 
-    // The row lists: every ListView but the views' pages (PeriodPager), which page periods, not rows.
     function listViews(item) {
         const found = [];
         collect(item, each => each.currentIndex !== undefined && each.model !== undefined && each.positionViewAtIndex !== undefined && !(each.parent instanceof PeriodPager), found);
@@ -310,7 +309,6 @@ TestCase {
         compare(GlobalStates.calendarOpen, true);
     }
 
-    // The view `name` ("week", "month" or "agenda"), its rows answered and at rest, focus in it.
     function viewOf(name, rows) {
         const win = open({}, rows);
         const body = win.body;
@@ -337,12 +335,10 @@ TestCase {
         return body.monthView.monthGrid.cells.itemAt(body.monthView.gridDays.indexOf(day));
     }
 
-    // The shown view's pages (PeriodPager), found by what they are given rather than by their type.
     function pagerOf(body) {
         return all(body.currentView).find(child => child.pageDelegate !== undefined) ?? null;
     }
 
-    // What the shown view's page of `day`'s period shows.
     function pageAt(body, day) {
         const pager = pagerOf(body);
         verify(pager !== null, "the " + body.view + " view has pages");
@@ -354,7 +350,6 @@ TestCase {
         verify(false, "no " + body.view + " page holds " + day + ": " + JSON.stringify(pager.pageDays));
     }
 
-    // Where a page stands from its place in the view: 0 at rest.
     function offset(page, body) {
         return page.mapToItem(body.currentView, 0, 0).x - pagerOf(body).mapToItem(body.currentView, 0, 0).x;
     }
@@ -370,8 +365,6 @@ TestCase {
         return samples;
     }
 
-    // Each view's periods from Thu 03/12/2026: the one before, the next and the one after that, as Previous
-    // and Next (body.page) move the window's day.
     function turns_data() {
         return [
             {
@@ -398,9 +391,6 @@ TestCase {
         ];
     }
 
-    // A view's turn is the top menu's tab switch: started together, the view's page and the menu's tab
-    // both move through the middle and take as long, on the same page move read from both views as they
-    // run. The page starts at most two frames later (PeriodPager).
     function test_turnMovesAsTheTabSwitch_data() {
         return turns_data();
     }
@@ -449,8 +439,6 @@ TestCase {
     }
 
     // Next (body.page(1), what Next and N run, so the first sample is the turn's first state) brings the
-    // next period in a full page from the right while the period shown leaves a full page to the left, the
-    // two a page apart on every frame; the next Next does the same into an empty period; Previous travels
     // back from the left.
     function test_turnsAFullPage_data() {
         return turns_data();
@@ -470,7 +458,6 @@ TestCase {
         for (const [at, leaving] of next)
             verify(Math.abs(at - leaving - width) < 0.01, "the shown one leaves a page ahead of it: " + at + ", " + leaving);
         compare(next[next.length - 1][0], 0, "it lands in its place");
-        // With nothing else to draw, the pages stand and the far one takes the period after next.
         tryVerify(() => !pagerOf(body).turning, 500, "the pages stand once the slide has landed");
         verify(pagerOf(body).pageDays.some(day => pagerOf(body).same(day, data.nextAgain)), "the page beside holds the period after next: " + JSON.stringify(pagerOf(body).pageDays));
         answerLists(rows);
@@ -488,7 +475,6 @@ TestCase {
         compare(previous[previous.length - 1], 0);
     }
 
-    // Today from five periods on turns one page back, never through the periods between.
     function test_todayTurnsOnePage_data() {
         return turns_data();
     }
@@ -510,7 +496,6 @@ TestCase {
         compare(samples[samples.length - 1], 0);
     }
 
-    // A turn of one period only moves pages: no item is made while they slide.
     function test_turnCreatesNoItem_data() {
         return turns_data();
     }
@@ -533,7 +518,6 @@ TestCase {
         }
     }
 
-    // Under reduced motion a turn and Today from far snap: the next period stands in its place at once.
     function test_reducedMotionSnaps_data() {
         return turns_data();
     }
@@ -551,7 +535,6 @@ TestCase {
         compare(offset(pageAt(body, tc.today), body), 0, "Today from far lands at once");
     }
 
-    // A press on the page sliding in acts: the turn is put at rest and the press does what it does there.
     function test_clickDuringTurnActs_data() {
         return turns_data();
     }
@@ -582,7 +565,6 @@ TestCase {
         compare(offset(entering, body), 0, "the press puts the " + data.view + " at rest");
     }
 
-    // The week's hours stay scrolled as they were across a turn: the next week comes in at the same hour.
     function test_weekTurnKeepsTheHour() {
         const body = viewOf("week", []);
         const shown = pageAt(body, tc.today);
@@ -597,7 +579,6 @@ TestCase {
         compare(samples[samples.length - 1][0], 0);
     }
 
-    // The week's now line stands still under a slide: the time that passes meanwhile moves it at rest.
     function test_weekNowLineHoldsThroughATurn() {
         const body = viewOf("week", []);
         body.page(1);
@@ -615,8 +596,6 @@ TestCase {
         compare(samples[samples.length - 1][1], from + 48, "an hour on once the week stands");
     }
 
-    // The views out of sight build nothing under the shown view's turns: each follows the day once it
-    // shows again, its period at rest in its place.
     function test_viewsOutOfSightWaitForTheirTurn() {
         const rows = [event("1:1", "Invented review", "2027-01-07", 15, 16)];
         const body = viewOf("week", rows);
@@ -636,8 +615,6 @@ TestCase {
         compare(offset(pageAt(body, "2027-01-07"), body), 0, "and January stands in its place");
     }
 
-    // The time moves only what shows it: out of sight the agenda's pages keep their entries, and in sight
-    // only the page that holds today places its now line again.
     function test_onlyTodaysAgendaPageFollowsTheTime() {
         const rows = [event("1:1", "Invented ended", tc.today, 9, 10), event("2:1", "Invented coming", tc.today, 16, 17), event("3:1", "Invented later", "2027-03-05", 9, 10)];
         const body = viewOf("week", rows);
@@ -658,8 +635,6 @@ TestCase {
         verify(ticked.filter((list, at) => list !== shown[at]).length === 1 && ticked.includes(today), "only today's page took the new time");
     }
 
-    // The view's pages are asked for while it shows, the shown period and those either side, and a turn
-    // asks only for the period that comes next to the new one; none while the window is closed.
     function test_pagesAreAskedAheadOnlyWhileShown_data() {
         return turns_data();
     }

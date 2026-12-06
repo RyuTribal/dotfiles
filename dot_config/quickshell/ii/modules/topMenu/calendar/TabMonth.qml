@@ -42,7 +42,6 @@ Item {
     signal opened(int index)
     signal pageRequested(int step)
 
-    // Turns one page toward the month `change` moves to (PeriodPager.turnPage).
     function turnPage(step, change) {
         pager.turnPage(step, change);
     }

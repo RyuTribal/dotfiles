@@ -321,6 +321,13 @@ TestCase {
         return body;
     }
 
+    // Every item under `item`.
+    function all(item) {
+        const found = [];
+        collect(item, () => true, found);
+        return found;
+    }
+
     // The cell of `day` on the Month view's shown page.
     function monthCell(body, day) {
         return body.monthView.monthGrid.cells.itemAt(body.monthView.gridDays.indexOf(day));
@@ -343,7 +350,8 @@ TestCase {
     }
 
     // The window's month turn is the top menu's tab switch: started together, the window's month and the
-    // menu's tab cover the same share of their way on every frame and land on the same frame.
+    // menu's tab both move through the middle and take as long, on the same page
+    // move read from both views as they run. The month starts at most two frames later (MonthPager).
     function test_monthTurnMovesAsTheTabSwitch() {
         const body = monthOf([event("1:1", "Invented review", tc.today, 15, 16)]);
         const holder = createTemporaryObject(menuComponent, tc);
@@ -364,14 +372,27 @@ TestCase {
         compare(body.heading.text, "January 2027");
         const entering = monthCell(body, "2027-01-12");
         const monthFrom = offset(entering, body);
-        const samples = frames(() => [tabAt(), offset(entering, body)]);
+        const samples = frames(() => [tabAt(), offset(entering, body), Date.now()]);
         const [tabTo, monthTo] = samples[samples.length - 1];
         verify(tabTo < tabFrom - 1, "the tab strip moved to Weather: " + tabFrom + " to " + tabTo);
         compare(monthTo, 0, "January is at rest");
-        const shares = samples.map(([tabX, monthX]) => [(tabX - tabFrom) / (tabTo - tabFrom), (monthX - monthFrom) / (monthTo - monthFrom)]);
-        verify(shares.some(([tabShare]) => tabShare > 0.2 && tabShare < 0.8), "a frame in the middle of the switch: " + JSON.stringify(shares));
-        for (const [frame, [tabShare, monthShare]] of shares.entries())
-            verify(Math.abs(tabShare - monthShare) < 0.02, "frame " + frame + ": the tab is " + tabShare + " of its way, the month " + monthShare + ": " + JSON.stringify(shares));
+        const moving = shares => shares.slice(shares.findIndex(share => share > 0));
+        const tabShares = moving(samples.map(([tabX]) => (tabX - tabFrom) / (tabTo - tabFrom)));
+        const monthShares = moving(samples.map(([, monthX]) => (monthX - monthFrom) / (monthTo - monthFrom)));
+        const late = samples.findIndex(([, monthX]) => monthX !== monthFrom) - samples.findIndex(([tabX]) => tabX !== tabFrom);
+        verify(late >= 0 && late <= 2, "the month starts at most two frames after the tab: " + late);
+        verify(tabShares.some(share => share > 0.2 && share < 0.8), "a frame in the middle of the switch: " + JSON.stringify(tabShares));
+        verify(monthShares.some(share => share > 0.2 && share < 0.8), "a frame in the middle of the turn: " + JSON.stringify(monthShares));
+        // How long each takes, from its last sample at rest to its first sample at its end: the same within
+        // three frames, each end of each measured to the sample a frame falls on.
+        const took = (moved, landed) => samples[samples.findIndex(landed)][2] - samples[samples.findIndex(moved) - 1][2];
+        const tabTook = took(([tabX]) => tabX !== tabFrom, ([tabX]) => Math.abs(tabX - tabTo) < 0.5);
+        const monthTook = took(([, monthX]) => monthX !== monthFrom, ([, monthX]) => Math.abs(monthX - monthTo) < 0.5);
+        verify(Math.abs(monthTook - tabTook) <= 50, "as long: the tab " + tabTook + " ms, the month " + monthTook + " ms");
+        // The move itself, read from both views as they run: the style's page move, the same in both.
+        const views = [(all(menu).find(child => child.contentModel !== undefined && child.pageDelegate === undefined)).contentItem, (all(body.monthView).find(child => child.pageDelegate !== undefined)).contentItem];
+        for (const name of ["highlightMoveDuration", "highlightMoveVelocity", "highlightRangeMode", "snapMode", "orientation", "boundsBehavior"])
+            compare(views[1][name], views[0][name], name);
     }
 
     // Next (body.page(1), what Next and N run, so the first sample is the turn's first state) brings the

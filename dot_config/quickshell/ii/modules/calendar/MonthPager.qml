@@ -22,19 +22,39 @@ SwipeView {
     required property Component pageDelegate
     // A day of each page's month, by page: at rest the shown month and the months either side of it.
     readonly property var pageMonths: _pageMonths
-    // The page that shows the month, its index and its delegate.
-    readonly property MonthPage shownMonthPage: currentItem as MonthPage
-    readonly property int shownPage: shownMonthPage?.index ?? 1
+    // The page that holds the shown month, from the turn's start, before its slide has begun; its index
+    // and its delegate.
+    readonly property int shownPage: {
+        const page = _pageMonths.findIndex(month => month !== "" && Days.sameMonth(month, shownMonth));
+        return page >= 0 ? page : (currentItem as MonthPage)?.index ?? 1;
+    }
+    readonly property MonthPage shownMonthPage: {
+        for (let at = 0; at < count; at++) {
+            const page = itemAt(at) as MonthPage;
+            if (page.index === shownPage)
+                return page;
+        }
+        return null;
+    }
     readonly property Item shownContent: shownMonthPage?.content ?? null
 
     property var _pageMonths: ["", "", ""]
-    // From a turn's start until its slide ends: rows that arrive meanwhile wait for the pages to stand.
-    property bool _sliding: false
+    // A turn's phases: "starting" until the frame with the turn's changes is on screen, "sliding" while
+    // the pages move, "landed" until the frame with the pages at rest is on screen, then "" once they
+    // stand in their places again. Each wait is two frames swapped: the second is a frame synchronised
+    // after what came before, so neither the slide's first frame nor its last carries other work.
+    property string _phase: ""
+    property int _side: 0
+    property int _swaps: 0
+    // Rows that arrive during a turn wait for the pages to stand.
+    readonly property bool _sliding: _phase !== ""
     // While a turn's `change` moves the month, which the turn itself puts on a page.
     property bool _changing: false
 
     // Turns one page in the direction of `step`, however many months `change` moves. Only a month
-    // farther than one, as Today's, is put on the page beside first, before the slide starts.
+    // farther than one, as Today's, is put on the page beside first. The slide starts once the frame
+    // with the turn's changes (the title, the page put beside, its owner's lines) is on screen, so the
+    // first frame of the slide never carries their cost.
     function turnPage(step, change) {
         settle();
         _changing = true;
@@ -48,21 +68,24 @@ SwipeView {
         const beside = itemAt(currentIndex + side) as MonthPage;
         if (!Days.sameMonth(beside.month, shownMonth))
             _pageMonths = _pageMonths.map((month, page) => page === beside.index ? shownMonth : month);
-        _sliding = true;
-        currentIndex += side;
+        _side = side;
+        _swaps = 0;
+        _phase = "starting";
     }
 
     // Ends a turn at once, as a click on a cell does, so what opens beside a cell opens at rest.
     function settle() {
+        if (_phase === "starting")
+            currentIndex += _side;
         (contentItem as ListView).positionViewAtIndex(currentIndex, ListView.Beginning);
-        if (_sliding)
+        if (_phase !== "")
             _arrange();
     }
 
     // At rest: the shown page in the middle and the months either side on the pages beside it. A page
     // whose month changes rebuilds here, out of view.
     function _arrange() {
-        _sliding = false;
+        _phase = "";
         if (currentIndex === 0)
             moveItem(2, 0);
         else if (currentIndex === 2)
@@ -82,7 +105,7 @@ SwipeView {
     clip: true
 
     onShownMonthChanged: {
-        if (!_changing && !_sliding && count === 3)
+        if (!_changing && _phase === "" && count === 3)
             _arrange();
     }
     // The pages are all empty at first: the middle one shows the month.
@@ -96,10 +119,27 @@ SwipeView {
     // The slide ends on the frame the view stands where the shown page is. Checked each frame, not on
     // contentX changes: a view resized during the slide places the page after its last contentX change.
     FrameAnimation {
-        running: root._sliding
+        running: root._phase === "sliding"
         onTriggered: {
-            if (Math.abs((root.contentItem as ListView).contentX - root.currentItem.x) < 0.5)
-                root.settle();
+            if (Math.abs((root.contentItem as ListView).contentX - root.currentItem.x) < 0.5) {
+                root._swaps = 0;
+                root._phase = "landed";
+            }
+        }
+    }
+
+    Connections {
+        target: root.Window.window
+        enabled: root._phase === "starting" || root._phase === "landed"
+        function onFrameSwapped() {
+            if (++root._swaps < 2)
+                return;
+            if (root._phase === "starting") {
+                root.currentIndex += root._side;
+                root._phase = "sliding";
+            } else {
+                root._arrange();
+            }
         }
     }
 

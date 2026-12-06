@@ -18,12 +18,12 @@ TestCase {
     width: 860
     height: 520
 
-    // The size the top menu gives a tab (layout.md "Frame": about 826 by 434).
+    // The size the top menu gives a tab (830 by 416, the SwipeView page the nested-Hyprland crops measured).
     Component {
         id: tabComponent
         CalendarTab {
-            width: 826
-            height: 434
+            width: 830
+            height: 416
             shown: true
         }
     }
@@ -353,8 +353,8 @@ TestCase {
         compare(cell(tab, "2026-12-03").corner.text, "3 events");
         compare(cell(tab, "2026-12-04").corner.text, "1 event");
         compare(cell(tab, "2026-12-05").corner.visible, false);
-        compare(tab.width, 826);
-        compare(tab.height, 434);
+        compare(tab.width, 830);
+        compare(tab.height, 416);
         const last = tab.monthView.cells.itemAt(41);
         verify(last.mapToItem(tab, 0, last.height).y <= tab.height + 0.5, "the sixth week ends inside the tab");
         mouseClick(cell(tab, "2026-12-03"));

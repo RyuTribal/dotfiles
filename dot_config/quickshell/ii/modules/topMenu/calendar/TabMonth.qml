@@ -27,9 +27,9 @@ Item {
     readonly property alias cells: cells
     readonly property real cellWidth: width / 7
     readonly property real cellHeight: weeks.height / 6
-    readonly property real numberHeight: Math.max(20, Math.ceil(numberMetrics.height) + 4)
-    readonly property real chipHeight: Math.ceil(chipMetrics.height) + 4
-    readonly property bool chips: cellHeight >= 2 + numberHeight + 1 + chipHeight + 2
+    readonly property real numberHeight: Math.max(18, Math.ceil(numberMetrics.height) + 3)
+    readonly property real chipHeight: Math.ceil(chipMetrics.height) + 3
+    readonly property bool chips: cellHeight >= 1 + numberHeight + 1 + chipHeight + 1
 
     signal opened(int index)
     signal pageRequested(int step)
@@ -108,7 +108,7 @@ Item {
                 Rectangle {
                     id: number
                     x: 4
-                    y: 2
+                    y: 1
                     width: Math.max(root.numberHeight, dayNumber.implicitWidth + 8)
                     height: root.numberHeight
                     radius: height / 2

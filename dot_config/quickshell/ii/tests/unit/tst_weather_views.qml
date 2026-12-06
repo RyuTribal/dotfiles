@@ -43,12 +43,12 @@ TestCase {
         }
     }
 
-    // The Weather tab at the size the top menu gives a tab (layout.md "Frame": about 826 by 434).
+    // The Weather tab at the size the top menu gives a tab (830 by 416, the SwipeView page the nested-Hyprland crops measured).
     Component {
         id: weatherTabComponent
         WeatherTab {
-            width: 826
-            height: 434
+            width: 830
+            height: 416
         }
     }
 

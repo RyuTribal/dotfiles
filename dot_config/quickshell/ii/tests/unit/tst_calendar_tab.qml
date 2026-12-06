@@ -108,6 +108,7 @@ TestCase {
 
     function cleanup() {
         Appearance.font = tc.fakeFont;
+        Appearance.motion.duration = 0;
     }
 
     function feed(status, overrides, error) {
@@ -732,5 +733,199 @@ TestCase {
         compare(Calendar.requestedDay, "2026-12-03");
         compare(Calendar.requestedHour, 15);
         compare(GlobalStates.calendarOpen, true);
+    }
+
+    // Motion: the fake Appearance's animations take 0 ms; these tests give every token a second, so a
+    // sample taken soon after the start lands mid-motion and the end state is waited for.
+    function slowMotion(tab) {
+        tab.reducedMotion = false;
+        Appearance.motion.duration = 1000;
+    }
+
+    function restX(item, within) {
+        return item.mapToItem(within, 0, 0).x;
+    }
+
+    // The cell of `day` on the page that shows the month.
+    function liveCell(tab, day) {
+        return tab.monthView.cells.itemAt(tab.gridDays.indexOf(day));
+    }
+
+    // A page turn: the new month slides in from the side of travel while the month left behind slides out
+    // the other way, both landing clean; Previous and Today travel back.
+    function test_pageTurnSlidesFromTheSideOfTravel() {
+        const tab = make(monthRows());
+        slowMotion(tab);
+        const grid = tab.monthView;
+        const left = cell(tab, "2026-12-15");
+        const leftAt = restX(left, grid);
+        mouseClick(button(tab, "Next month"));
+        const entering = liveCell(tab, "2027-01-12");
+        const enteringAt = entering.x;
+        wait(100);
+        verify(restX(entering, grid) > enteringAt + 1, "January comes in from the right: " + restX(entering, grid) + " vs " + enteringAt);
+        verify(entering.parent.opacity < 1, "January fades in: " + entering.parent.opacity);
+        verify(shown(left), "December is still on its way out");
+        verify(restX(left, grid) < leftAt - 1, "December leaves to the left: " + restX(left, grid) + " vs " + leftAt);
+        tryVerify(() => !shown(left), 3000, "December is gone once it has left");
+        tryCompare(entering.parent, "opacity", 1, 3000);
+        tryVerify(() => Math.abs(restX(entering, grid) - enteringAt) < 0.01, 3000, "January lands where its column is");
+
+        mouseClick(button(tab, "Previous month"));
+        const back = liveCell(tab, "2026-12-15");
+        wait(100);
+        verify(restX(back, grid) < back.x - 1, "Previous brings December in from the left: " + restX(back, grid));
+        tryVerify(() => Math.abs(restX(back, grid) - back.x) < 0.01, 3000);
+
+        mouseClick(button(tab, "Next month"));
+        tryVerify(() => Math.abs(restX(liveCell(tab, "2027-01-12"), grid) - liveCell(tab, "2027-01-12").x) < 0.01, 3000);
+        mouseClick(button(tab, "Today"));
+        const today = liveCell(tab, "2026-12-03");
+        wait(100);
+        verify(restX(today, grid) < today.x - 1, "Today from January travels back, in from the left: " + restX(today, grid));
+        tryVerify(() => Math.abs(restX(today, grid) - today.x) < 0.01, 3000);
+        verify(hasText(tab, "December 2026"));
+    }
+
+    // The month's title fades in as the month changes.
+    function test_titleFadesInOnAPageTurn() {
+        const tab = make(monthRows());
+        slowMotion(tab);
+        const heading = descendants(tab).find(child => child.text === "December 2026");
+        compare(heading.opacity, 1);
+        mouseClick(button(tab, "Next month"));
+        compare(heading.text, "January 2027");
+        wait(100);
+        verify(heading.opacity < 1, "the title fades in: " + heading.opacity);
+        tryCompare(heading, "opacity", 1, 3000);
+    }
+
+    // A click lands during the motion: on a cell of the incoming month, and on another day while the
+    // popover is still on its way out.
+    function test_clickDuringMotionActs() {
+        const tab = make(monthRows());
+        slowMotion(tab);
+        const popover = tab.dayPopover;
+        mouseClick(button(tab, "Next month"));
+        wait(50);
+        mouseClick(liveCell(tab, "2027-01-14"));
+        tryVerify(() => popover.opened, 3000);
+        compare(popover.day, "2027-01-14");
+        verify(Math.abs(restX(liveCell(tab, "2027-01-14"), tab.monthView) - liveCell(tab, "2027-01-14").x) < 0.01, "the click puts the month at rest under the popover");
+        keyClick(Qt.Key_Escape);
+        wait(50);
+        verify(popover.visible, "the popover is still leaving");
+        mouseClick(liveCell(tab, "2027-01-05"));
+        tryVerify(() => popover.opened, 3000);
+        compare(popover.day, "2027-01-05");
+    }
+
+    // The day popover grows from its cell's side and fades in, focus in it from the first frame; it
+    // shrinks and fades out on close and gives focus back to the grid.
+    function test_popoverGrowsFromItsCellsSide() {
+        const tab = make(monthRows());
+        slowMotion(tab);
+        const popover = tab.dayPopover;
+        mouseClick(cell(tab, "2026-12-01"));
+        verify(insidePopover(tab, tab.Window.activeFocusItem), "focus is in the popover as it appears: " + tab.Window.activeFocusItem);
+        compare(popover.transformOrigin, Item.Left);
+        wait(100);
+        verify(popover.scale > 0.919 && popover.scale < 1, "it grows: " + popover.scale);
+        verify(popover.opacity > 0 && popover.opacity < 1, "it fades in: " + popover.opacity);
+        tryVerify(() => popover.opened, 3000);
+        compare(popover.scale, 1);
+        compare(popover.opacity, 1);
+        keyClick(Qt.Key_Escape);
+        wait(100);
+        verify(popover.visible && popover.opacity < 1 && popover.scale < 1, "it shrinks and fades out: " + popover.opacity + " " + popover.scale);
+        tryVerify(() => !popover.visible, 3000);
+        verify(tab.monthView.grid.activeFocus, "Esc gives focus back to the grid");
+        mouseClick(cell(tab, "2026-12-06"));
+        compare(popover.transformOrigin, Item.Right);
+        tryVerify(() => popover.opened, 3000);
+    }
+
+    // Coming into view: the tab's content fades and rises into place and today's number pops once.
+    function test_tabOpenFadesInAndTodayPops() {
+        const tab = make(monthRows());
+        slowMotion(tab);
+        const content = named(tab, "content");
+        const number = cell(tab, "2026-12-03").number;
+        compare(content.opacity, 1, "no motion for a tab that was made shown");
+        compare(number.scale, 1);
+        tab.shown = false;
+        tab.shown = true;
+        wait(100);
+        verify(content.opacity < 1, "the content fades in: " + content.opacity);
+        verify(content.mapToItem(tab, 0, 0).y > 0.01, "the content rises: " + content.mapToItem(tab, 0, 0).y);
+        verify(number.scale !== 1, "today's number pops: " + number.scale);
+        compare(cell(tab, "2026-12-04").number.scale, 1, "only today's number pops");
+        tryCompare(content, "opacity", 1, 3000);
+        tryVerify(() => Math.abs(content.mapToItem(tab, 0, 0).y) < 0.01, 3000);
+        tryCompare(number, "scale", 1, 3000);
+    }
+
+    // A month's rows arriving: their chips fade in.
+    function test_chipsFadeInWhenTheMonthArrives() {
+        const tab = make([]);
+        slowMotion(tab);
+        mouseClick(button(tab, "Next month"));
+        tryVerify(() => Math.abs(restX(liveCell(tab, "2027-01-12"), tab.monthView) - liveCell(tab, "2027-01-12").x) < 0.01, 3000);
+        answerMonth([timed("9:0", "Invented launch", new Date(2027, 0, 12, 9, 0).getTime(), new Date(2027, 0, 12, 10, 0).getTime())]);
+        const chip = liveCell(tab, "2027-01-12").chip;
+        verify(chip.item !== null, "the chip is there");
+        wait(100);
+        verify(chip.item.opacity < 1, "the chip fades in: " + chip.item.opacity);
+        tryCompare(chip.item, "opacity", 1, 3000);
+    }
+
+    // The Next up line fades in a new event; the countdown's tick changes it in place.
+    function test_nextUpFadesOnlyWhenItsEventChanges() {
+        const rows = monthRows();
+        feed("ok", {
+            today: [rows[1], rows[0], rows[2]]
+        });
+        const tab = make(rows);
+        slowMotion(tab);
+        const content = named(tab, "nextText").parent;
+        Backend.now = at(14, 21);
+        compare(named(tab, "countdown").text, "in 39 min");
+        wait(100);
+        compare(content.opacity, 1, "a tick of the countdown does not move");
+        feed("ok", {
+            today: [rows[1], rows[0]],
+            upcoming: [rows[3]]
+        });
+        compare(named(tab, "nextText").text, "Nothing more today. Next is Invented car service, Fri, 04/12 at 09:00.");
+        wait(100);
+        verify(content.opacity < 1, "the new event fades in: " + content.opacity);
+        tryCompare(content, "opacity", 1, 3000);
+    }
+
+    // Reduced motion: every change lands at its end state at once.
+    function test_reducedMotionSnaps() {
+        const tab = make(monthRows());
+        slowMotion(tab);
+        tab.reducedMotion = true;
+        const grid = tab.monthView;
+        const left = cell(tab, "2026-12-15");
+        mouseClick(button(tab, "Next month"));
+        const entering = liveCell(tab, "2027-01-12");
+        compare(restX(entering, grid), entering.x);
+        compare(entering.parent.opacity, 1);
+        verify(!shown(left) || left.parent === entering.parent, "no page is left behind on screen");
+        compare(descendants(tab).find(child => child.text === "January 2027").opacity, 1);
+        mouseClick(entering);
+        verify(tab.dayPopover.visible, "the popover is there at once");
+        compare(tab.dayPopover.scale, 1);
+        compare(tab.dayPopover.opacity, 1);
+        keyClick(Qt.Key_Escape);
+        verify(!tab.dayPopover.visible, "and closed at once");
+        mouseClick(button(tab, "Today"));
+        tab.shown = false;
+        tab.shown = true;
+        compare(named(tab, "content").opacity, 1);
+        compare(Math.abs(named(tab, "content").mapToItem(tab, 0, 0).y), 0);
+        compare(liveCell(tab, "2026-12-03").number.scale, 1);
     }
 }

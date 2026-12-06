@@ -644,7 +644,7 @@ EOF
 # The service test makes its own instances of services/Weather.qml as WeatherService, a copy without
 # its `pragma Singleton` line; the views read the real Weather singleton. Both are fed `weather`
 # frames through the stand-in Backend. The views are the real weather views, the real WeatherTab over
-# the real RippleButton, StyledToolTip, StyledIndeterminateProgressBar and the calendar's StatusLine,
+# the real RippleButton, StyledToolTip, StyledIndeterminateProgressBar, the tabs' Appear and the calendar's StatusLine,
 # BarGroup, and BarConfig with the real FollowedWrites and AxonConfig. Appearance and Config are
 # fakes/weather's, and so are the settings page's frame and StyledText; MaterialSymbol, ConfigSwitch,
 # ConfigSelectionArray and StyledPopup are the stand-ins of the other suites. tst_top_menu.qml loads
@@ -710,7 +710,7 @@ WeatherContent 1.0 WeatherContent.qml
 WeatherPopup 1.0 WeatherPopup.qml
 EOF
 cp "$here/../../modules/topMenu/WeatherTab.qml" "$here/../../modules/topMenu/TopMenuContent.qml" \
-    "$here/fakes/topmenu/MediaTab.qml" "$here/fakes/topmenu/CalendarTab.qml" "$here/fakes/topmenu/StatsTab.qml" \
+    "$here/../../modules/topMenu/Appear.qml" "$here/fakes/topmenu/MediaTab.qml" "$here/fakes/topmenu/CalendarTab.qml" "$here/fakes/topmenu/StatsTab.qml" \
     "$weather_root/qs/modules/topMenu/"
 cat > "$weather_root/qs/modules/topMenu/qmldir" <<'EOF'
 module qs.modules.topMenu
@@ -719,6 +719,7 @@ MediaTab 1.0 MediaTab.qml
 CalendarTab 1.0 CalendarTab.qml
 WeatherTab 1.0 WeatherTab.qml
 StatsTab 1.0 StatsTab.qml
+Appear 1.0 Appear.qml
 EOF
 cp "$here/../../modules/calendar/StatusLine.qml" "$weather_root/qs/modules/calendar/"
 printf 'module qs.modules.calendar\nStatusLine 1.0 StatusLine.qml\n' > "$weather_root/qs/modules/calendar/qmldir"
@@ -872,7 +873,7 @@ EOF
 # The calendar suites (tst_calendar_service and the six view suites) run over calendar_root: the real
 # services/Calendar.qml singleton and its copy without `pragma Singleton` as CalendarService, beside
 # calendar.js, backend.js, BackendTopic, BackendList, RowModel and the stand-in Backend; every file of
-# modules/calendar/ and modules/topMenu/calendar/, and modules/topMenu/CalendarTab.qml, copied by glob so a new view joins
+# modules/calendar/ and modules/topMenu/calendar/, and modules/topMenu/CalendarTab.qml and Appear.qml, copied by glob so a new view joins
 # without an edit here, each qmldir written from the files present; the real RippleButton, StyledText
 # and MaterialSymbol over fakes/calendar/Appearance.qml, whose animations take 0 ms; GlobalStates and
 # Translation from fakes/qs and fakes/, and Quickshell's Singleton and ScriptModel from fakes/Quickshell
@@ -954,7 +955,7 @@ for file in "$here/../../modules/topMenu/calendar"/*.qml; do
     [ -e "$file" ] && cp "$file" "$calendar_root/qs/modules/topMenu/calendar/"
 done
 write_qmldir "$calendar_root/qs/modules/topMenu/calendar" qs.modules.topMenu.calendar
-cp "$here/../../modules/topMenu/CalendarTab.qml" "$calendar_root/qs/modules/topMenu/"
+cp "$here/../../modules/topMenu/CalendarTab.qml" "$here/../../modules/topMenu/Appear.qml" "$calendar_root/qs/modules/topMenu/"
 write_qmldir "$calendar_root/qs/modules/topMenu" qs.modules.topMenu
 cp "$services/Calendar.qml" "$services/calendar.js" "$services/backend.js" "$services/BackendTopic.qml" \
     "$services/BackendList.qml" "$services/RowModel.qml" "$services/AxonConfig.qml" "$here/fakes/Backend.qml" \

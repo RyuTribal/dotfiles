@@ -22,6 +22,7 @@ Item {
     property bool shown: SwipeView.isCurrentItem && GlobalStates.topMenuOpen
     // A day of the month shown; "" is today's month.
     property string month: ""
+    property bool reducedMotion: Application.styleHints.accessibility.motionPreference === Qt.ReducedMotion
 
     readonly property double minuteNow: Math.floor(Backend.now / 60000) * 60000
     readonly property bool off: Calendar.topic.errorCode === "disabled"
@@ -77,13 +78,16 @@ Item {
     }
 
     function page(step) {
-        dayPopover.close();
-        month = Days.shiftMonth(shownDay, step);
+        dayPopover.closeNow();
+        const to = Days.shiftMonth(shownDay, step);
+        monthView.turnPage(step, () => month = to);
     }
 
-    function goToday() {
-        dayPopover.close();
-        month = "";
+    // `turn` slides the month into view from the side of travel; opening the menu jumps to it.
+    function goToday(turn) {
+        dayPopover.closeNow();
+        const travel = turn && range !== null && today !== "" ? CalendarText.rangeOf("month", today).from - range.from : 0;
+        monthView.turnPage(travel, () => month = "");
         _settleActive();
     }
 
@@ -94,6 +98,7 @@ Item {
     }
 
     function openDay(index) {
+        monthView.settle();
         monthView.activeIndex = index;
         dayPopover.openBeside(gridDays[index], monthView.cells.itemAt(index), monthView.mapToItem(root, 0, 0).y);
     }
@@ -238,7 +243,13 @@ Item {
         Calendar.tabRange = shown && bodyShown ? range : null;
     }
 
-    onShownChanged: _askMonth()
+    onShownChanged: {
+        _askMonth();
+        if (shown) {
+            entrance.play();
+            monthView.popToday();
+        }
+    }
     onBodyShownChanged: _askMonth()
     onRangeChanged: _askMonth()
     onGridDaysChanged: _settleActive()
@@ -261,7 +272,7 @@ Item {
         target: GlobalStates
         function onTopMenuOpenChanged() {
             if (GlobalStates.topMenuOpen)
-                root.goToday();
+                root.goToday(false);
         }
     }
 
@@ -273,7 +284,7 @@ Item {
             focusAddField();
             event.accepted = true;
         } else if (event.key === Qt.Key_T && !(event.modifiers & Qt.ShiftModifier)) {
-            goToday();
+            goToday(true);
             monthView.grid.forceActiveFocus(Qt.TabFocusReason);
             event.accepted = true;
         } else if (event.key === Qt.Key_M && (event.modifiers & Qt.ShiftModifier)) {
@@ -289,10 +300,19 @@ Item {
         }
     }
 
+    // Opening the tab: its content fades and rises into place.
+    Appear {
+        id: entrance
+        target: area
+        reduced: root.reducedMotion
+    }
+
     ColumnLayout {
         id: area
+        objectName: "content"
         anchors.fill: parent
         spacing: 8
+        transform: entrance.shift
 
         Item {
             Layout.fillWidth: true
@@ -317,6 +337,14 @@ Item {
                     color: Appearance.colors.colOnLayer1
                     Accessible.role: Accessible.Heading
                     Accessible.name: text
+                    onTextChanged: titleFade.play()
+
+                    Appear {
+                        id: titleFade
+                        target: heading
+                        distance: 0
+                        reduced: root.reducedMotion
+                    }
                 }
                 RippleButton {
                     id: previousButton
@@ -353,7 +381,7 @@ Item {
                     materialIcon: "today"
                     mainText: Translation.tr("Today")
                     Accessible.name: mainText
-                    onClicked: root.goToday()
+                    onClicked: root.goToday(true)
                 }
 
                 Item {
@@ -380,7 +408,19 @@ Item {
                             color: Appearance.colors.colPrimary
                         }
 
+                        // A new event in the line fades in; the countdown's tick changes it in place.
+                        readonly property string event: root.nextRow?.id ?? ""
+                        onEventChanged: nextFade.play()
+
+                        Appear {
+                            id: nextFade
+                            target: nextContent
+                            distance: 0
+                            reduced: root.reducedMotion
+                        }
+
                         RowLayout {
+                            id: nextContent
                             anchors.fill: parent
                             anchors.leftMargin: 12
                             anchors.rightMargin: 8
@@ -546,6 +586,7 @@ Item {
             nextId: root.nextRow?.id ?? ""
             today: root.today
             shownMonth: root.shownDay
+            reducedMotion: root.reducedMotion
             onOpened: index => root.openDay(index)
             onPageRequested: step => root.page(step)
         }
@@ -655,6 +696,7 @@ Item {
         nextId: root.nextRow?.id ?? ""
         today: root.today
         opener: monthView.grid
+        reducedMotion: root.reducedMotion
         onShowRequested: day => Calendar.openAt(day, -1)
         onRowOpenRequested: row => root._open(row)
         onTickRequested: row => root._tick(row)

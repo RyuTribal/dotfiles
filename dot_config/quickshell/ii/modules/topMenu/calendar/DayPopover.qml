@@ -23,6 +23,7 @@ Controls.Popup {
     property string nextId: ""
     property string today: ""
     property GridFocus opener: null
+    property bool reducedMotion: false
     readonly property string heading: day === "" ? "" : day === today ? CalendarText.fill(Translation.tr("Today, %1"), [CalendarText.dateText(day, Translation.tr)]) : CalendarText.dateText(day, Translation.tr)
     readonly property alias closeButton: closeAction
     readonly property alias rowColumn: rowColumn
@@ -42,9 +43,16 @@ Controls.Popup {
         open();
     }
 
+    // Closes without the exit motion, for a page turn that takes the day's cell away.
+    function closeNow() {
+        _snap = true;
+        close();
+    }
+
     property rect _cellBox: Qt.rect(0, 0, 0, 0)
     property real _top: 0
     property bool _fromKeys: false
+    property bool _snap: false
     readonly property real _areaWidth: parent?.width ?? 0
     readonly property real _areaHeight: parent?.height ?? 0
 
@@ -56,8 +64,62 @@ Controls.Popup {
     modal: false
     focus: true
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnReleaseOutside
-    // Focus goes to the first row, its ring shown only when the day was opened from the keyboard.
-    onOpened: ((rowRepeater.itemAt(0) as CalendarRow)?.titleButton ?? closeAction).forceActiveFocus(root._fromKeys ? Qt.TabFocusReason : Qt.OtherFocusReason)
+    // It grows from the side of its cell: from its left edge when it opens to the cell's right.
+    transformOrigin: x >= _cellBox.x + _cellBox.width ? Item.Left : x + width <= _cellBox.x ? Item.Right : Item.Center
+    onAboutToShow: {
+        _snap = false;
+        if (reducedMotion) {
+            opacity = 1;
+            scale = 1;
+        }
+    }
+    // Focus goes to the first row as the popover appears, not when its motion ends, its ring shown only
+    // when the day was opened from the keyboard.
+    onVisibleChanged: {
+        if (visible)
+            ((rowRepeater.itemAt(0) as CalendarRow)?.titleButton ?? closeAction).forceActiveFocus(root._fromKeys ? Qt.TabFocusReason : Qt.OtherFocusReason);
+    }
+
+    // No transition at all under reduced motion or a page turn: a disabled one still runs in a Popup.
+    enter: reducedMotion ? null : growIn
+    exit: reducedMotion || _snap ? null : shrinkOut
+
+    Transition {
+        id: growIn
+        NumberAnimation {
+            property: "scale"
+            from: 0.92
+            to: 1
+            duration: Appearance.animation.elementMoveEnter.duration
+            easing.type: Appearance.animation.elementMoveEnter.type
+            easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
+        }
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Appearance.animation.elementMoveFast.duration
+            easing.type: Appearance.animation.elementMoveFast.type
+            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
+        }
+    }
+    Transition {
+        id: shrinkOut
+        NumberAnimation {
+            property: "scale"
+            to: 0.92
+            duration: Appearance.animation.elementMoveExit.duration
+            easing.type: Appearance.animation.elementMoveExit.type
+            easing.bezierCurve: Appearance.animation.elementMoveExit.bezierCurve
+        }
+        NumberAnimation {
+            property: "opacity"
+            to: 0
+            duration: Appearance.animation.elementMoveExit.duration
+            easing.type: Appearance.animation.elementMoveExit.type
+            easing.bezierCurve: Appearance.animation.elementMoveExit.bezierCurve
+        }
+    }
 
     background: Rectangle {
         color: Appearance.colors.colSurfaceContainerHigh

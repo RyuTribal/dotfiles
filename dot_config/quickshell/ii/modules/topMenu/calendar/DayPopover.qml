@@ -22,7 +22,7 @@ Controls.Popup {
     property var feeds: ({}) // feed id -> FeedRow
     property string nextId: ""
     property string today: ""
-    property Item opener: null
+    property GridFocus opener: null
     readonly property string heading: day === "" ? "" : day === today ? CalendarText.fill(Translation.tr("Today, %1"), [CalendarText.dateText(day, Translation.tr)]) : CalendarText.dateText(day, Translation.tr)
     readonly property alias closeButton: closeAction
     readonly property alias rowColumn: rowColumn
@@ -36,6 +36,7 @@ Controls.Popup {
     // fits, else to its left, else over it; top-aligned with `top`, moved up so it ends inside the parent.
     function openBeside(day, cell, top) {
         root.day = day;
+        _fromKeys = opener !== null && opener.outlined;
         _cellBox = cell.mapToItem(parent, 0, 0, cell.width, cell.height);
         _top = top;
         open();
@@ -43,6 +44,7 @@ Controls.Popup {
 
     property rect _cellBox: Qt.rect(0, 0, 0, 0)
     property real _top: 0
+    property bool _fromKeys: false
     readonly property real _areaWidth: parent?.width ?? 0
     readonly property real _areaHeight: parent?.height ?? 0
 
@@ -54,7 +56,8 @@ Controls.Popup {
     modal: false
     focus: true
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnReleaseOutside
-    onOpened: ((rowRepeater.itemAt(0) as CalendarRow)?.titleButton ?? closeAction).forceActiveFocus(Qt.TabFocusReason)
+    // Focus goes to the first row, its ring shown only when the day was opened from the keyboard.
+    onOpened: ((rowRepeater.itemAt(0) as CalendarRow)?.titleButton ?? closeAction).forceActiveFocus(root._fromKeys ? Qt.TabFocusReason : Qt.OtherFocusReason)
     onClosed: root.opener?.forceActiveFocus(Qt.OtherFocusReason)
 
     background: Rectangle {
@@ -80,8 +83,8 @@ Controls.Popup {
         Flickable {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: rowColumn.implicitHeight
-            contentHeight: rowColumn.implicitHeight
+            Layout.preferredHeight: rowColumn.implicitHeight + 8
+            contentHeight: rowColumn.implicitHeight + 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
@@ -89,8 +92,11 @@ Controls.Popup {
 
             Column {
                 id: rowColumn
-                width: parent.width
-                spacing: 6
+                // Inset by the Next row's ring, which a row draws 4 px outside itself.
+                x: 4
+                y: 4
+                width: parent.width - 8
+                spacing: 10
 
                 Repeater {
                     id: rowRepeater

@@ -287,6 +287,7 @@ TestCase {
         compare(popover.heading, "Today, Thu, 03/12");
         compare(popoverRows(tab).map(row => row.row.title), ["Invented offsite", "Invented standup", "Invented review"]);
         verify(insidePopover(tab, tab.Window.activeFocusItem), "focus is in the popover: " + tab.Window.activeFocusItem);
+        compare(tab.Window.activeFocusItem.visualFocus, false, "a click shows no focus ring");
         verify(popover.x >= 0 && popover.x + popover.width <= tab.width + 0.5, "across " + popover.x + " + " + popover.width);
         verify(popover.y >= 0 && popover.y + popover.height <= tab.height + 0.5, "down " + popover.y + " + " + popover.height);
 
@@ -299,6 +300,8 @@ TestCase {
         tryVerify(() => popover.opened);
         compare(popover.day, "2026-12-04");
         compare(popover.heading, "Fri, 04/12");
+        verify(insidePopover(tab, tab.Window.activeFocusItem), "focus is in the popover: " + tab.Window.activeFocusItem);
+        compare(tab.Window.activeFocusItem.visualFocus, true, "the keyboard's open shows the focus ring");
         keyClick(Qt.Key_Escape);
         tryVerify(() => !popover.visible);
         verify(tab.monthView.grid.activeFocus, "Esc gives focus back to the grid");

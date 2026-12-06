@@ -5,18 +5,49 @@ import qs.modules.common.widgets
 import qs.modules.bar.weather
 import qs.modules.calendar
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 // The top menu's Weather tab (layout.md "weather"): the reading in a tonal panel with the place and the
 // daylight bar, the six conditions as tiles beside it, the credit under both. Nothing scrolls. While the
 // data is not fresh one status line sits over the last values; while the weather is off or has not
-// started, that line is all the tab shows.
+// started, that line is all the tab shows. Coming into view, the reading and then the tiles fade and
+// rise into place and the daylight bar fills to the hour; a value that changes fades in.
 Item {
     id: root
 
+    // Shown: the tab is the top menu's current page while the menu is open.
+    property bool shown: SwipeView.isCurrentItem && GlobalStates.topMenuOpen
+    property bool reducedMotion: Application.styleHints.accessibility.motionPreference === Qt.ReducedMotion
+    // How much of the daylight bar's value is drawn: 1 at rest, from 0 while it fills.
+    property real _fill: 1
+    // The gap between one tile starting to rise and the next.
+    readonly property int _stagger: 30
     readonly property bool off: !Weather.enabled && Weather.status !== "waiting"
     readonly property bool bodyShown: !off && !Weather.loading
     readonly property var daylight: Weather.daylight
+    readonly property var tileValues: [`(${Weather.data.windDir}) ${Weather.data.wind}`, Weather.data.precip, Weather.data.humidity, Weather.data.uv, Weather.data.visib, Weather.data.press]
+
+    signal entering
+
+    onShownChanged: {
+        if (!shown)
+            return;
+        entering();
+        if (!reducedMotion)
+            daylightFill.restart();
+    }
+
+    NumberAnimation {
+        id: daylightFill
+        target: root
+        property: "_fill"
+        from: 0
+        to: 1
+        duration: Appearance.animation.elementMoveEnter.duration
+        easing.type: Appearance.animation.elementMoveEnter.type
+        easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -60,12 +91,26 @@ Item {
             spacing: 20
 
             Rectangle {
+                id: nowPanel
                 objectName: "now"
+                transform: nowIn.shift
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.horizontalStretchFactor: 5
                 radius: Appearance.rounding.normal
                 color: Appearance.colors.colPrimaryContainer
+
+                Appear {
+                    id: nowIn
+                    target: nowPanel
+                    reduced: root.reducedMotion
+                }
+                Connections {
+                    target: root
+                    function onEntering() {
+                        nowIn.play();
+                    }
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -83,12 +128,21 @@ Item {
                             Accessible.ignored: true
                         }
                         StyledText {
+                            id: city
                             Layout.maximumWidth: implicitWidth
                             Layout.fillWidth: true
+                            onTextChanged: cityFade.play()
                             text: Weather.data.city
                             elide: Text.ElideRight
                             font.weight: Font.Medium
                             color: Appearance.colors.colOnPrimaryContainer
+
+                            Appear {
+                                id: cityFade
+                                target: city
+                                distance: 0
+                                reduced: root.reducedMotion
+                            }
                         }
                         RippleButton {
                             id: relocateButton
@@ -102,10 +156,27 @@ Item {
                             Accessible.name: Translation.tr("Find my location again")
                             onClicked: Weather.relocate()
                             contentItem: MaterialSymbol {
+                                id: relocateIcon
+                                objectName: "relocateIcon"
                                 text: "my_location"
                                 iconSize: 19
                                 horizontalAlignment: Text.AlignHCenter
                                 Accessible.ignored: true
+                            }
+
+                            // The crosshair turns while the place is being found and stands still after.
+                            NumberAnimation {
+                                target: relocateIcon
+                                property: "rotation"
+                                from: 0
+                                to: 360
+                                duration: 1000
+                                loops: Animation.Infinite
+                                running: Weather.relocating && !root.reducedMotion
+                                onRunningChanged: {
+                                    if (!running)
+                                        relocateIcon.rotation = 0;
+                                }
                             }
 
                             StyledToolTip {
@@ -135,30 +206,57 @@ Item {
                         spacing: 16
 
                         MaterialSymbol {
+                            id: conditionIcon
+                            onTextChanged: iconFade.play()
                             text: Weather.data.icon ?? "question_mark"
                             iconSize: Appearance.font.pixelSize.huge * 3
                             color: Appearance.colors.colOnPrimaryContainer
                             Accessible.ignored: true
+
+                            Appear {
+                                id: iconFade
+                                target: conditionIcon
+                                distance: 0
+                                reduced: root.reducedMotion
+                            }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
                             StyledText {
+                                id: temp
                                 objectName: "temp"
+                                onTextChanged: tempFade.play()
                                 Layout.fillWidth: true
                                 text: Weather.data.temp
                                 elide: Text.ElideRight
                                 font.pixelSize: Appearance.font.pixelSize.huge * 3
                                 font.weight: Font.Medium
                                 color: Appearance.colors.colOnPrimaryContainer
+
+                                Appear {
+                                    id: tempFade
+                                    target: temp
+                                    distance: 0
+                                    reduced: root.reducedMotion
+                                }
                             }
                             StyledText {
+                                id: feelsLike
                                 objectName: "feelsLike"
+                                onTextChanged: feelsLikeFade.play()
                                 Layout.fillWidth: true
                                 text: Translation.tr("Feels like %1").arg(Weather.data.tempFeelsLike)
                                 elide: Text.ElideRight
                                 font.pixelSize: Appearance.font.pixelSize.normal
                                 color: Appearance.colors.colOnPrimaryContainer
+
+                                Appear {
+                                    id: feelsLikeFade
+                                    target: feelsLike
+                                    distance: 0
+                                    reduced: root.reducedMotion
+                                }
                             }
                         }
                     }
@@ -184,15 +282,16 @@ Item {
                         Accessible.name: root.daylight === null ? Translation.tr("No daylight times") : root.daylight.text
 
                         Rectangle {
+                            objectName: "daylightFill"
                             visible: root.daylight !== null
-                            width: parent.width * (root.daylight?.at ?? 0)
+                            width: parent.width * (root.daylight?.at ?? 0) * root._fill
                             height: parent.height
                             radius: parent.radius
                             color: Appearance.colors.colPrimary
                         }
                         Rectangle {
                             visible: root.daylight !== null
-                            x: parent.width * (root.daylight?.at ?? 0) - width / 2
+                            x: parent.width * (root.daylight?.at ?? 0) * root._fill - width / 2
                             anchors.verticalCenter: parent.verticalCenter
                             width: 10
                             height: 10
@@ -251,15 +350,39 @@ Item {
                     uniformCellHeights: true
 
                     Repeater {
-                        model: [["air", Translation.tr("Wind"), `(${Weather.data.windDir}) ${Weather.data.wind}`], ["rainy_light", Translation.tr("Precipitation"), Weather.data.precip], ["humidity_low", Translation.tr("Humidity"), Weather.data.humidity], ["wb_sunny", Translation.tr("UV Index"), Weather.data.uv], ["visibility", Translation.tr("Visibility"), Weather.data.visib], ["readiness_score", Translation.tr("Pressure"), Weather.data.press]]
+                        // The tiles stay while their values change, so a new value fades in on its tile.
+                        model: [["air", Translation.tr("Wind")], ["rainy_light", Translation.tr("Precipitation")], ["humidity_low", Translation.tr("Humidity")], ["wb_sunny", Translation.tr("UV Index")], ["visibility", Translation.tr("Visibility")], ["readiness_score", Translation.tr("Pressure")]]
                         delegate: WeatherCard {
+                            id: tile
                             required property var modelData
+                            required property int index
+                            transform: tileIn.shift
+                            onValueChanged: valueFade.play()
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             large: true
                             symbol: modelData[0]
                             title: modelData[1]
-                            value: String(modelData[2])
+                            value: String(root.tileValues[index])
+
+                            Appear {
+                                id: tileIn
+                                target: tile
+                                delay: root._stagger * (tile.index + 1)
+                                reduced: root.reducedMotion
+                            }
+                            Appear {
+                                id: valueFade
+                                target: tile.valueItem
+                                distance: 0
+                                reduced: root.reducedMotion
+                            }
+                            Connections {
+                                target: root
+                                function onEntering() {
+                                    tileIn.play();
+                                }
+                            }
                         }
                     }
                 }

@@ -3,7 +3,8 @@ pragma Singleton
 import QtQuick
 
 // Stands in for modules/common/Appearance.qml in tst_weather_views.qml: the keys the weather views,
-// WeatherTab, the calendar's StatusLine, RippleButton, StyledToolTip, BarGroup and TopMenuContent read.
+// WeatherTab and its Appear, the calendar's StatusLine, RippleButton, StyledToolTip, BarGroup and
+// TopMenuContent read.
 QtObject {
     property QtObject colors: QtObject {
         property color colError: "#b00020"
@@ -47,14 +48,20 @@ QtObject {
         property real barHeight: 40
         property real baseBarHeight: 40
     }
+    // Every duration is 0 unless a test sets it, so a view test never waits for motion it does not test.
     property QtObject animation: QtObject {
         property QtObject elementMove: QtObject {
             property real velocity: 650
         }
         property QtObject elementMoveEnter: QtObject {
+            property int duration: 0
             property int type: Easing.BezierSpline
+            property list<real> bezierCurve: [0.05, 0.7, 0.1, 1, 1, 1]
         }
         property QtObject elementMoveFast: QtObject {
+            property int duration: 0
+            property int type: Easing.BezierSpline
+            property list<real> bezierCurve: [0.34, 0.80, 0.34, 1.00, 1, 1]
             property Component numberAnimation: Component {
                 NumberAnimation {
                     duration: 0

@@ -14,6 +14,7 @@ Rectangle {
 
     property alias title: title.text
     property alias value: value.text
+    readonly property alias valueItem: value
     property alias symbol: symbol.text
     // The Weather tab's tile: label over a larger value, both from the start edge.
     property bool large: false

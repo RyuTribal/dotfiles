@@ -69,6 +69,33 @@ TestCase {
         configFrame(false);
     }
 
+    function cleanup() {
+        motion(0);
+    }
+
+    // Gives the motion tokens the Weather tab reads a duration: 0 is the fake's own, motion off.
+    function motion(ms) {
+        Appearance.animation.elementMoveFast.duration = ms;
+        Appearance.animation.elementMoveEnter.duration = ms;
+    }
+
+    // A tab coming into view with every token at a second, so a sample soon after lands mid-motion.
+    function openedTab() {
+        const made = tab();
+        made.reducedMotion = false;
+        motion(1000);
+        made.shown = true;
+        return made;
+    }
+
+    function tiles(made) {
+        return descendants(made).filter(child => typeName(child) === "WeatherCard");
+    }
+
+    function lift(item, made) {
+        return item.mapToItem(made, 0, 0).y - item.y - item.parent.mapToItem(made, 0, 0).y;
+    }
+
     // Section 32's example data (engines/weather/tests/golden/weather.json), from `source`.
     function exampleData(source) {
         return {
@@ -613,5 +640,101 @@ TestCase {
             verify(corner.x >= -0.5 && corner.y >= -0.5 && far.x <= made.width + 0.5 && far.y <= made.height + 0.5, item.text + " lies at " + corner + " to " + far);
             verify(!item.truncated, item.text + " is cut");
         }
+    }
+
+    // Coming into view: the reading rises and fades in, the six tiles after it one by one, and the
+    // daylight bar fills to the hour; each lands at rest.
+    function test_tabOpenRisesTheReadingThenTheTiles() {
+        Backend.now = 1792941720000 - 71 * 60000;
+        const made = openedTab();
+        const now = named(made, "now");
+        const cards = tiles(made);
+        compare(cards.length, 6);
+        const fill = named(made, "daylightFill");
+        const full = named(made, "daylightTrack").width * made.daylight.at;
+        wait(100);
+        verify(now.opacity > 0 && now.opacity < 1, "the reading fades in: " + now.opacity);
+        verify(lift(now, made) > 0.01, "the reading rises: " + lift(now, made));
+        verify(cards[5].opacity < cards[0].opacity, "the tiles come one after another: " + cards.map(card => card.opacity));
+        verify(fill.width > 0 && fill.width < full - 0.5, "the daylight bar fills: " + fill.width + " of " + full);
+        tryVerify(() => cards.every(card => card.opacity === 1) && now.opacity === 1, 3000);
+        tryVerify(() => cards.every(card => Math.abs(lift(card, made)) < 0.01) && Math.abs(lift(now, made)) < 0.01, 3000);
+        tryVerify(() => Math.abs(fill.width - full) < 0.01, 3000);
+    }
+
+    // A value that changes fades in on its own tile or line; the others stay as they are.
+    function test_tabChangedValueFadesIn() {
+        const made = openedTab();
+        const cards = tiles(made);
+        tryVerify(() => cards.every(card => card.opacity === 1), 3000);
+        const temp = named(made, "temp");
+        const humidity = cards.find(card => card.title === "Humidity");
+        const wind = cards.find(card => card.title === "Wind");
+        const changed = exampleData("geoclue");
+        changed.current.temp = 12.4;
+        changed.current.humidity_pct = 70;
+        weatherFrame("ok", changed);
+        compare(temp.text, "12°C");
+        compare(humidity.value, "70%");
+        wait(100);
+        verify(temp.opacity < 1, "the new temperature fades in: " + temp.opacity);
+        verify(humidity.valueItem.opacity < 1, "the new humidity fades in: " + humidity.valueItem.opacity);
+        compare(wind.valueItem.opacity, 1, "an unchanged value does not move");
+        compare(humidity.opacity, 1, "the tile itself stays");
+        tryCompare(temp, "opacity", 1, 3000);
+        tryCompare(humidity.valueItem, "opacity", 1, 3000);
+    }
+
+    // While the place is being found the relocate crosshair turns; after, it stands upright.
+    function test_tabRelocateIconTurnsWhileRelocating() {
+        const made = openedTab();
+        const icon = named(made, "relocateIcon");
+        compare(icon.rotation, 0);
+        weatherFrame("ok", runningData());
+        wait(150);
+        verify(icon.rotation > 0, "it turns: " + icon.rotation);
+        weatherFrame("ok", exampleData("geoclue"));
+        compare(icon.rotation, 0);
+    }
+
+    // A click during the motion acts: the relocate button answers while the reading is still rising.
+    function test_tabClickDuringTheOpeningActs() {
+        const made = openedTab();
+        wait(50);
+        const now = named(made, "now");
+        verify(now.opacity < 1, "still coming in");
+        mouseClick(named(made, "relocateButton"));
+        const asked = Backend.calls.filter(call => call.method === "weather.relocate");
+        compare(asked.length, 1);
+        asked[0].done({
+            ok: true,
+            result: null
+        });
+        weatherFrame("ok", exampleData("geoclue"));
+        compare(Weather.relocating, false);
+    }
+
+    // Reduced motion: the tab opens at rest, values change in place, the crosshair stands still.
+    function test_tabReducedMotionSnaps() {
+        Backend.now = 1792941720000 - 71 * 60000;
+        const made = tab();
+        made.reducedMotion = true;
+        motion(1000);
+        made.shown = true;
+        const now = named(made, "now");
+        compare(now.opacity, 1);
+        compare(lift(now, made), 0);
+        for (const card of tiles(made)) {
+            compare(card.opacity, 1);
+            compare(lift(card, made), 0);
+        }
+        compare(named(made, "daylightFill").width, named(made, "daylightTrack").width * made.daylight.at);
+        const changed = exampleData("geoclue");
+        changed.current.temp = 12.4;
+        weatherFrame("ok", changed);
+        compare(named(made, "temp").opacity, 1);
+        weatherFrame("ok", runningData());
+        wait(150);
+        compare(named(made, "relocateIcon").rotation, 0);
     }
 }

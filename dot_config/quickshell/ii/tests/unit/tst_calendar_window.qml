@@ -636,6 +636,28 @@ TestCase {
         compare(offset(pageAt(body, "2027-01-07"), body), 0, "and January stands in its place");
     }
 
+    // The time moves only what shows it: out of sight the agenda's pages keep their entries, and in sight
+    // only the page that holds today places its now line again.
+    function test_onlyTodaysAgendaPageFollowsTheTime() {
+        const rows = [event("1:1", "Invented ended", tc.today, 9, 10), event("2:1", "Invented coming", tc.today, 16, 17), event("3:1", "Invented later", "2027-03-05", 9, 10)];
+        const body = viewOf("week", rows);
+        const pager = all(body.agendaView).find(child => child.pageDelegate !== undefined);
+        const entries = () => [0, 1, 2].map(at => pager.itemAt(at).content.entries);
+        const hidden = entries();
+        Backend.now = at(tc.today, 17, 30);
+        const later = entries();
+        verify([0, 1, 2].every(at => later[at] === hidden[at]), "the agenda out of sight kept its entries");
+        keyClick(Qt.Key_A);
+        answerLists(rows);
+        const kinds = () => body.agendaView.entries.map(entry => entry.kind === "row" ? entry.row.id : entry.kind).slice(0, 4);
+        compare(JSON.stringify(kinds()), JSON.stringify(["day", "1:1", "2:1", "now"]), "today's page places the line at the time it shows");
+        const shown = entries();
+        Backend.now = at(tc.today, 18, 30);
+        const ticked = entries();
+        const today = pager.itemAt([0, 1, 2].find(at => pager.same(pager.itemAt(at).day, tc.today))).content.entries;
+        verify(ticked.filter((list, at) => list !== shown[at]).length === 1 && ticked.includes(today), "only today's page took the new time");
+    }
+
     // The view's pages are asked for while it shows, the shown period and those either side, and a turn
     // asks only for the period that comes next to the new one; none while the window is closed.
     function test_pagesAreAskedAheadOnlyWhileShown_data() {

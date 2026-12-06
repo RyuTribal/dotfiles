@@ -181,13 +181,15 @@ Item {
         readonly property string day: periodPage.day
         readonly property var rows: periodPage.rows
         readonly property bool known: periodPage.known
-        // How many rows the range holds, and the time: held, as the rows are, while the pages turn.
+        // How many rows the range holds, held as the rows are while the pages turn; the time, held too and
+        // while the view is out of sight.
         property int total: 0
-        property double now: root.now
+        property double now
         readonly property bool more: rows.length < total
         readonly property string lastDay: day === "" ? "" : more && rows.length > 0 ? CalendarText.dayOf(rows[rows.length - 1].start_at) : Days.shiftDay(day, root.spanDays - 1)
-        // Without an answer for the range, no week is known to be free: no gap line and no empty state.
-        readonly property var entries: known && day !== "" ? root.entriesOf(rows, day, lastDay, root.today, now, more) : []
+        // Without an answer for the range, no week is known to be free: no gap line and no empty state. Only
+        // the page that holds today places its now line, so only its entries follow the time.
+        readonly property var entries: known && day !== "" ? root.entriesOf(rows, day, lastDay, root.today, day <= root.today && root.today <= lastDay ? now : 0, more) : []
         readonly property bool empty: known && rows.length === 0 && !more
         readonly property alias list: list
 
@@ -200,7 +202,7 @@ Item {
             restoreMode: Binding.RestoreNone
         }
         Binding on now {
-            when: !pager.turning
+            when: !pager.turning && pager.visible
             value: root.now
             restoreMode: Binding.RestoreNone
         }

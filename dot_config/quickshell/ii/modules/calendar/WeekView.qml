@@ -147,8 +147,9 @@ Item {
         readonly property int todayIndex: weekDays.indexOf(root.today)
         readonly property var parts: range === null ? [] : Days.overlap(Days.timedParts(periodPage.rows, range.from, range.to))
         readonly property var allDayByDay: range === null ? [] : weekDays.map(each => periodPage.rows.filter(row => row.all_day && Days.daysOfRow(row, range.from, range.to).includes(each)))
-        // The time, held while the pages turn, so the now line never moves under a slide.
-        property double now: root.now
+        // The time, held while the pages turn, so the now line never moves under a slide, and while the
+        // view is out of sight.
+        property double now
         readonly property alias hours: hours
         readonly property alias timeGrid: timeGrid
         readonly property alias allDay: allDay
@@ -156,7 +157,7 @@ Item {
         anchors.fill: parent
 
         Binding on now {
-            when: !pager.turning
+            when: !pager.turning && pager.visible
             value: root.now
             restoreMode: Binding.RestoreNone
         }

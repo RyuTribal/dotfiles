@@ -90,23 +90,30 @@ Item {
         return parts.join(", ");
     }
 
-    StyledText {
+    // Its line keeps its room in every month, so a turn into or out of an empty month moves no page.
+    Item {
         id: emptyLine
         width: parent.width
-        visible: root.empty
-        text: Translation.tr("Nothing planned this month. Click a day to add an event.")
-        wrapMode: Text.Wrap
+        height: emptyText.implicitHeight
+
+        StyledText {
+            id: emptyText
+            width: parent.width
+            visible: root.empty
+            text: Translation.tr("Nothing planned this month. Click a day to add an event.")
+            wrapMode: Text.Wrap
+        }
     }
 
     Row {
         id: weekdays
-        anchors.top: root.empty ? emptyLine.bottom : root.top
-        anchors.topMargin: root.empty ? 4 : 0
+        anchors.top: emptyLine.bottom
+        anchors.topMargin: 4
         Repeater {
             model: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
             delegate: StyledText {
                 required property string modelData
-                width: monthGrid.cellWidth
+                width: root.width / 7
                 horizontalAlignment: Text.AlignHCenter
                 text: Translation.tr(modelData)
                 color: Appearance.colors.colSubtext

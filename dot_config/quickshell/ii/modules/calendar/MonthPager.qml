@@ -93,12 +93,13 @@ SwipeView {
         }
     }
 
-    // The slide ends where the shown page stands.
-    Connections {
-        target: root.contentItem
-        function onContentXChanged() {
-            if (root._sliding && Math.abs((root.contentItem as ListView).contentX - root.currentItem.x) < 0.5)
-                Qt.callLater(root.settle);
+    // The slide ends on the frame the view stands where the shown page is. Checked each frame, not on
+    // contentX changes: a view resized during the slide places the page after its last contentX change.
+    FrameAnimation {
+        running: root._sliding
+        onTriggered: {
+            if (Math.abs((root.contentItem as ListView).contentX - root.currentItem.x) < 0.5)
+                root.settle();
         }
     }
 

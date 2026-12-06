@@ -375,10 +375,12 @@ TestCase {
     }
 
     // Next (body.page(1), what Next and N run, so the first sample is the turn's first state) brings the
-    // next month in a full page from the right while the month shown leaves a full page to
-    // the left, the two a page apart on every frame; Previous travels back from the left.
+    // next month in a full page from the right while the month shown leaves a full page to the left, the
+    // two a page apart on every frame; the next Next does the same into an empty month; Previous travels
+    // back from the left.
     function test_monthTurnsAFullPage() {
-        const body = monthOf([]);
+        const rows = [event("1:1", "Invented review", tc.today, 15, 16), event("2:1", "Invented party", "2027-01-31", 20, 22)];
+        const body = monthOf(rows);
         const width = body.monthView.width;
         const left = monthCell(body, "2026-12-15");
         compare(offset(left, body), 0);
@@ -390,6 +392,13 @@ TestCase {
         for (const [at, leaving] of next)
             verify(Math.abs(at - leaving - width) < 0.01, "December leaves a page ahead of January: " + at + ", " + leaving);
         compare(next[next.length - 1][0], 0, "January lands in its place");
+        answerLists(rows);
+        body.page(1);
+        const february = monthCell(body, "2027-02-10");
+        compare(offset(february, body), width, "a second Next, into an empty month, turns a full page too");
+        compare(frames(() => offset(february, body)).pop(), 0);
+        body.page(-1);
+        answerLists(rows);
         body.page(-1);
         const back = monthCell(body, "2026-12-15");
         compare(offset(back, body), -width, "Previous brings December from a full page to the left");

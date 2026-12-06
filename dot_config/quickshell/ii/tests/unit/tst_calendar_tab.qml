@@ -325,7 +325,10 @@ TestCase {
     // The popover opens to the right of an early-week cell, to the left of a late-week one, and over a
     // midweek one where neither side has its width, always inside the tab.
     function test_popoverOpensBesideItsCell() {
-        const tab = make(monthRows());
+        const rows = monthRows();
+        for (let hour = 11; hour < 19; hour += 1)
+            rows.push(timed((20 + hour) + ":0", "Invented slot " + hour, at(hour, 30), at(hour, 45)));
+        const tab = make(rows);
         const popover = tab.dayPopover;
         const tuesday = cell(tab, "2026-12-01");
         mouseClick(tuesday);
@@ -343,6 +346,7 @@ TestCase {
         mouseClick(thursday);
         tryVerify(() => popover.opened);
         compare(popover.x, tab.width - popover.width);
+        compare(popoverRows(tab).length, 11);
         verify(popover.y >= 0 && popover.y + popover.height <= tab.height + 0.5, "down " + popover.y + " + " + popover.height);
     }
 

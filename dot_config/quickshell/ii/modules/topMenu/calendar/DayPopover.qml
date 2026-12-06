@@ -12,8 +12,8 @@ import QtQuick.Layouts
 
 // A day of the Calendar tab's month (layout.md "cal-b", region `day`): its rows as list rows, Close and
 // Show in calendar, beside the day's cell over the month and inside the tab, which is inside the top
-// menu's frame. Esc, Close or a click outside closes it, and focus goes back to `opener`. Rows that do
-// not fit its height scroll inside it.
+// menu's frame. Esc, Close or a click outside closes it, and the Popup gives focus back to the grid.
+// Rows that do not fit its height scroll inside it.
 Controls.Popup {
     id: root
 
@@ -58,7 +58,6 @@ Controls.Popup {
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnReleaseOutside
     // Focus goes to the first row, its ring shown only when the day was opened from the keyboard.
     onOpened: ((rowRepeater.itemAt(0) as CalendarRow)?.titleButton ?? closeAction).forceActiveFocus(root._fromKeys ? Qt.TabFocusReason : Qt.OtherFocusReason)
-    onClosed: root.opener?.forceActiveFocus(Qt.OtherFocusReason)
 
     background: Rectangle {
         color: Appearance.colors.colSurfaceContainerHigh

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Comment=Week, month and agenda
+Icon=x-office-calendar
+Exec=qs -c ii ipc call calendar open
+Terminal=false
+Categories=Office;Calendar;
+Keywords=events;agenda;schedule;todo;reminders;

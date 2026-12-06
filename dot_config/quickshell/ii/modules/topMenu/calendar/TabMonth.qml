@@ -9,6 +9,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.modules.calendar
 import QtQuick
+import QtQuick.Controls
 
 // The Calendar tab's month (layout.md "cal-b"): six weeks from the Monday on or before the 1st, each
 // cell its number, its first event as a chip and "{n} more". The whole cell is the target: a click,
@@ -25,44 +26,47 @@ Item {
     property string shownMonth: ""
     property int activeIndex: 0
     property bool reducedMotion: false
-    // The page showing the month; the other holds the month a page turn leaves behind.
-    property int live: 0
     readonly property alias grid: grid
-    readonly property Repeater cells: pages.count > live ? pages.itemAt(live).cells : null
+    readonly property Repeater cells: pager.currentItem?.cells ?? null
     readonly property real cellWidth: width / 7
-    readonly property real cellHeight: weeks.height / 6
+    readonly property real cellHeight: pager.height / 6
     readonly property real numberHeight: Math.max(18, Math.ceil(numberMetrics.height) + 3)
     readonly property real chipHeight: Math.ceil(chipMetrics.height) + 3
     readonly property bool chips: cellHeight >= 1 + numberHeight + 1 + chipHeight + 1
 
     property real _todayScale: 1
-    property bool _turning: false
+    // A turn's two steps: "move" while the month changes, which no page takes, so the page left behind
+    // keeps the old month; "take" while the page turned to takes the new one, whose chips are simply there.
+    property string _turn: ""
 
     signal opened(int index)
     signal pageRequested(int step)
 
-    // Turns the page `step` months (sign is enough): `change` moves the month while the current page holds
-    // the one left behind, then the other page takes the new month and slides in from the side of travel.
+    // Turns one page in the direction of `step`, however many months `change` moves: the other page takes
+    // the new month and the pager moves to it as the top menu's SwipeView moves to a tab. When no page
+    // waits on that side, the far page moves there first, which the view shows no change for.
     function turnPage(step, change) {
-        turn.complete();
+        settle();
         if (reducedMotion || step === 0) {
             change();
             return;
         }
-        const from = pages.itemAt(live);
-        _turning = true;
+        const side = step > 0 ? 1 : -1;
+        const last = pager.count - 1;
+        if (pager.currentIndex + side < 0 || pager.currentIndex + side > last) {
+            pager.moveItem(side < 0 ? last : 0, side < 0 ? 0 : last);
+            settle();
+        }
+        _turn = "move";
         change();
-        live = 1 - live;
-        _turning = false;
-        turn.from = from;
-        turn.to = pages.itemAt(live);
-        turn.distance = (step > 0 ? 1 : -1) * Math.min(40, width / 8);
-        turn.restart();
+        pager.currentIndex += side;
+        _turn = "take";
+        _turn = "";
     }
 
     // Ends a page turn at once, as a click on a cell does, so the day opens beside its cell at rest.
     function settle() {
-        turn.complete();
+        (pager.contentItem as ListView).positionViewAtIndex(pager.currentIndex, ListView.Beginning);
     }
 
     // Today's number grows into place once, as the tab comes into view.
@@ -109,52 +113,41 @@ Item {
         }
     }
 
-    // Two pages of six weeks: the current one shows the month and takes the pointer; on a page turn the
-    // other keeps the month left behind and slides out the far side while the new month slides in.
-    Item {
-        id: weeks
+    // Two pages of six weeks on a SwipeView, the top menu's own paging, so a turn is its tab switch: the
+    // current page shows the month and takes the pointer, the other keeps the month a turn left behind.
+    // The pointer never drags it; the arrows, the wheel and Today turn it.
+    SwipeView {
+        id: pager
         anchors.top: weekdays.bottom
         anchors.topMargin: 4
         anchors.bottom: parent.bottom
         width: parent.width
+        interactive: false
         clip: true
 
         Repeater {
-            id: pages
-
             model: 2
             delegate: Item {
                 id: page
 
-                required property int index
-                readonly property bool current: index === root.live
+                readonly property bool current: SwipeView.isCurrentItem
                 property var days: []
                 property var byDay: []
                 property string month: ""
                 readonly property alias cells: cells
-                readonly property alias shift: shift
-
-                width: weeks.width
-                height: weeks.height
-                z: current ? 1 : 0
-                opacity: index === 0 ? 1 : 0
-                visible: current || opacity > 0
-                transform: Translate {
-                    id: shift
-                }
 
                 Binding on days {
-                    when: page.current && !root._turning
+                    when: page.current && root._turn !== "move"
                     value: root.gridDays
                     restoreMode: Binding.RestoreNone
                 }
                 Binding on byDay {
-                    when: page.current && !root._turning
+                    when: page.current && root._turn !== "move"
                     value: root.byDay
                     restoreMode: Binding.RestoreNone
                 }
                 Binding on month {
-                    when: page.current && !root._turning
+                    when: page.current && root._turn !== "move"
                     value: root.shownMonth
                     restoreMode: Binding.RestoreNone
                 }
@@ -242,7 +235,8 @@ Item {
                             color: Appearance.colors.colPrimary
                         }
 
-                        // A chip that arrives with the month's rows fades in; the page left behind keeps its own.
+                        // A chip that arrives with the month's rows fades in; one there as a turn's page takes its
+                        // month is simply there. The page left behind keeps its own.
                         Loader {
                             id: chip
                             x: 3
@@ -251,7 +245,7 @@ Item {
                             height: root.chipHeight
                             active: root.chips && cell.rows.length > 0
                             onLoaded: {
-                                if (page.current && !root.reducedMotion)
+                                if (page.current && !root.reducedMotion && root._turn === "")
                                     chipFade.restart();
                             }
                             sourceComponent: EventChip {
@@ -287,59 +281,6 @@ Item {
                     }
                 }
             }
-        }
-    }
-
-    // The page turn, a region-sized move on the shell's spatial durations: the new month enters from the
-    // side of travel over the default spatial duration on elementMoveEnter's curve and fades in over the
-    // fast one; the month left behind slides out over the fast one on elementMoveExit's curve.
-    ParallelAnimation {
-        id: turn
-        objectName: "turn"
-
-        property Item from: null
-        property Item to: null
-        property real distance: 0
-
-        // The month left behind is gone in the first half of the turn, so two grids never sit on top
-        // of each other for long: elementMoveFast's curve, which starts fast, over half the entering slide.
-        NumberAnimation {
-            objectName: "leaveFade"
-            target: turn.from
-            property: "opacity"
-            to: 0
-            duration: Appearance.animationCurves.expressiveDefaultSpatialDuration / 2
-            easing.type: Appearance.animation.elementMoveFast.type
-            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-        }
-        NumberAnimation {
-            objectName: "leaveSlide"
-            target: turn.from?.shift ?? null
-            property: "x"
-            to: -turn.distance
-            duration: Appearance.animationCurves.expressiveFastSpatialDuration
-            easing.type: Appearance.animation.elementMoveExit.type
-            easing.bezierCurve: Appearance.animation.elementMoveExit.bezierCurve
-        }
-        NumberAnimation {
-            objectName: "enterFade"
-            target: turn.to
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: Appearance.animationCurves.expressiveFastSpatialDuration
-            easing.type: Appearance.animation.elementMoveFast.type
-            easing.bezierCurve: Appearance.animation.elementMoveFast.bezierCurve
-        }
-        NumberAnimation {
-            objectName: "enterSlide"
-            target: turn.to?.shift ?? null
-            property: "x"
-            from: turn.distance
-            to: 0
-            duration: Appearance.animationCurves.expressiveDefaultSpatialDuration
-            easing.type: Appearance.animation.elementMoveEnter.type
-            easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
         }
     }
 

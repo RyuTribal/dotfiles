@@ -83,7 +83,7 @@ Item {
         monthView.turnPage(step, () => month = to);
     }
 
-    // `turn` slides the month into view from the side of travel; opening the menu jumps to it.
+    // `turn` turns one page toward today's month, however far it is; opening the menu jumps to it.
     function goToday(turn) {
         dayPopover.closeNow();
         const travel = turn && range !== null && today !== "" ? CalendarText.rangeOf("month", today).from - range.from : 0;
@@ -392,15 +392,6 @@ Item {
                     color: Appearance.colors.colOnLayer1
                     Accessible.role: Accessible.Heading
                     Accessible.name: text
-                    onTextChanged: titleFade.play()
-
-                    Appear {
-                        id: titleFade
-                        objectName: "titleFade"
-                        target: heading
-                        distance: 0
-                        reduced: root.reducedMotion
-                    }
                 }
 
                 Item {

@@ -956,7 +956,13 @@ for file in "$here/../../modules/topMenu/calendar"/*.qml; do
 done
 write_qmldir "$calendar_root/qs/modules/topMenu/calendar" qs.modules.topMenu.calendar
 cp "$here/../../modules/topMenu/CalendarTab.qml" "$here/../../modules/topMenu/Appear.qml" "$calendar_root/qs/modules/topMenu/"
+# The real TopMenuContent.qml around the real CalendarTab, so tst_calendar_tab.qml can turn the month and
+# switch the tab together; fakes/topmenu stands in for the other tabs and the strip.
+cp "$here/../../modules/topMenu/TopMenuContent.qml" "$here/fakes/topmenu/MediaTab.qml" "$here/fakes/topmenu/WeatherTab.qml" \
+    "$here/fakes/topmenu/StatsTab.qml" "$calendar_root/qs/modules/topMenu/"
 write_qmldir "$calendar_root/qs/modules/topMenu" qs.modules.topMenu
+cp "$here/fakes/topmenu/PrimaryTabBar.qml" "$calendar_root/qs/modules/common/widgets/"
+write_qmldir "$calendar_root/qs/modules/common/widgets" qs.modules.common.widgets
 cp "$services/Calendar.qml" "$services/calendar.js" "$services/backend.js" "$services/BackendTopic.qml" \
     "$services/BackendList.qml" "$services/RowModel.qml" "$services/AxonConfig.qml" "$here/fakes/Backend.qml" \
     "$here/fakes/calendar/Clipboard.qml" "$calendar_root/qs/services/"

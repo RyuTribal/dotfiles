@@ -28,6 +28,14 @@ TestCase {
         }
     }
 
+    // The top menu around the real tab, with stand-ins for the other tabs and the strip.
+    Component {
+        id: menuComponent
+        TopMenuContent {
+            scopeRoot: null
+        }
+    }
+
     // The live Appearance.qml's families and sizes, so the head and the grid fit as they do on screen
     // (Rubik and Material Symbols Rounded are the shell's own fonts, installed with it).
     readonly property var defaultFont: ({
@@ -767,11 +775,10 @@ TestCase {
     }
 
     // Region-sized moves take the spatial durations (Appearance.qml's animationCurves), not the 200 ms
-    // effects token: a page turn slides in over the default spatial duration and fades in over the fast
-    // one, the month left behind slides out over the fast one and is gone in half the slide; Today turns
-    // the same way; the title, the Next up line and the chips fade over the fast one; the popover grows
-    // over the default one and fades in over the fast one, and leaves over the fast one; opening the tab
-    // fades and rises it over the fast one and pops today's number over the fast one.
+    // effects token: the Next up line and the chips fade over the fast one; the popover grows over the
+    // default one and fades in over the fast one, and leaves over the fast one; opening the tab fades and
+    // rises it over the fast one and pops today's number over the fast one. A page turn is the top menu's
+    // tab switch (test_monthTurnMovesAsTheTabSwitch).
     function test_motionTakesTheSpatialDurations() {
         const rows = monthRows();
         feed("ok", {
@@ -781,17 +788,6 @@ TestCase {
         liveMotion(tab);
         const curves = Appearance.animationCurves;
         const grid = tab.monthView;
-        const turn = [["enterSlide", curves.expressiveDefaultSpatialDuration], ["enterFade", curves.expressiveFastSpatialDuration], ["leaveSlide", curves.expressiveFastSpatialDuration], ["leaveFade", curves.expressiveDefaultSpatialDuration / 2]];
-        for (const go of ["Next month", "Today"]) {
-            mouseClick(button(tab, go));
-            wait(50);
-            verify(animation(grid, "turn").running, go + " turns the page");
-            for (const [name, duration] of turn)
-                compare(animation(grid, name).duration, duration, go + ": " + name);
-            compare(animation(animation(tab, "titleFade"), "fade").duration, curves.expressiveFastSpatialDuration, go + ": the title's fade");
-            verify(animation(tab, "titleFade").running, go + ": the title is fading in");
-            tryVerify(() => !animation(tab, "titleFade").running, 3000);
-        }
 
         mouseClick(cell(tab, "2026-12-01"));
         const popover = tab.dayPopover;
@@ -830,7 +826,7 @@ TestCase {
         const tab = make([]);
         liveMotion(tab);
         mouseClick(button(tab, "Next month"));
-        tryVerify(() => !animation(tab.monthView, "turn").running, 3000);
+        frames(() => offset(liveCell(tab, "2027-01-12"), tab));
         answerMonth([timed("9:0", "Invented launch", new Date(2027, 0, 12, 9, 0).getTime(), new Date(2027, 0, 12, 10, 0).getTime())]);
         const fade = animation(liveCell(tab, "2027-01-12"), "chipFade");
         verify(fade.running, "the chip fades in");
@@ -882,73 +878,136 @@ TestCase {
         return tab.monthView.cells.itemAt(tab.gridDays.indexOf(day));
     }
 
-    // A page turn: the new month slides in from the side of travel while the month left behind slides out
-    // the other way, both landing clean; Previous and Today travel back.
-    function test_pageTurnSlidesFromTheSideOfTravel() {
+    // Where a cell of the month stands from its place in its page: 0 at rest.
+    function offset(cell, tab) {
+        return restX(cell, tab.monthView) - cell.x;
+    }
+
+    // Samples `read` once a frame from now until it holds for ten frames (three seconds at most).
+    function frames(read) {
+        const samples = [read()];
+        for (let still = 0, count = 0; still < 10 && count < 180; count++) {
+            wait(16);
+            samples.push(read());
+            still = JSON.stringify(samples[samples.length - 1]) === JSON.stringify(samples[samples.length - 2]) ? still + 1 : 0;
+        }
+        return samples;
+    }
+
+    // The month turn is the top menu's tab switch: started together, the month's page and the tab's page
+    // cover the same share of their way on every frame and land on the same frame.
+    function test_monthTurnMovesAsTheTabSwitch() {
+        const menu = createTemporaryObject(menuComponent, tc);
+        verify(menu !== null);
+        menu.selectedTab = 1;
+        const tab = descendants(menu).find(child => child.monthView !== undefined && child.goToday !== undefined);
+        verify(tab !== undefined, "the Calendar tab is in the menu");
+        answerMonth(monthRows());
+        const tabAt = () => tab.mapToItem(menu, 0, 0).x;
+        frames(tabAt);
+        liveMotion(tab);
+
+        const tabFrom = tabAt();
+        mouseClick(button(tab, "Next month"));
+        menu.selectedTab = 2;
+        const entering = liveCell(tab, "2027-01-12");
+        const monthFrom = offset(entering, tab);
+        const samples = frames(() => [tabAt(), offset(entering, tab)]);
+        const [tabTo, monthTo] = samples[samples.length - 1];
+        verify(tabTo < tabFrom - 1, "the tab strip moved to Weather: " + tabFrom + " to " + tabTo);
+        compare(monthTo, 0, "January is at rest");
+        const shares = samples.map(([tabX, monthX]) => [(tabX - tabFrom) / (tabTo - tabFrom), (monthX - monthFrom) / (monthTo - monthFrom)]);
+        verify(shares.some(([tabShare]) => tabShare > 0.2 && tabShare < 0.8), "a frame in the middle of the switch: " + JSON.stringify(shares));
+        for (const [frame, [tabShare, monthShare]] of shares.entries())
+            verify(Math.abs(tabShare - monthShare) < 0.02, "frame " + frame + ": the tab is " + tabShare + " of its way, the month " + monthShare + ": " + JSON.stringify(shares));
+    }
+
+    // Next brings the next month in a full page from the right while the month left behind leaves a full
+    // page to the left, the two a page apart on every frame; Previous travels back from the left.
+    function test_nextAndPreviousTurnAFullPage() {
         const tab = make(monthRows());
-        slowMotion(tab);
-        const grid = tab.monthView;
-        const left = cell(tab, "2026-12-15");
-        const leftAt = restX(left, grid);
+        liveMotion(tab);
+        const width = tab.monthView.width;
+        const left = liveCell(tab, "2026-12-15");
+        compare(offset(left, tab), 0);
         mouseClick(button(tab, "Next month"));
         const entering = liveCell(tab, "2027-01-12");
-        const enteringAt = entering.x;
-        wait(100);
-        verify(restX(entering, grid) > enteringAt + 1, "January comes in from the right: " + restX(entering, grid) + " vs " + enteringAt);
-        verify(entering.parent.opacity < 1, "January fades in: " + entering.parent.opacity);
-        verify(shown(left), "December is still on its way out");
-        verify(restX(left, grid) < leftAt - 1, "December leaves to the left: " + restX(left, grid) + " vs " + leftAt);
-        tryVerify(() => !shown(left), 3000, "December is gone once it has left");
-        tryCompare(entering.parent, "opacity", 1, 3000);
-        tryVerify(() => Math.abs(restX(entering, grid) - enteringAt) < 0.01, 3000, "January lands where its column is");
+        compare(offset(entering, tab), width, "January starts a full page to the right");
+        const next = frames(() => [offset(entering, tab), offset(left, tab)]);
+        verify(next.some(([at]) => at > 1 && at < width - 1), "January slides in: " + JSON.stringify(next));
+        for (const [at, leaving] of next)
+            verify(Math.abs(at - leaving - width) < 0.01, "December leaves a page ahead of January: " + at + ", " + leaving);
+        compare(next[next.length - 1][0], 0, "January lands in its place");
+        compare(next[next.length - 1][1], -width, "December lands a full page to the left");
 
         mouseClick(button(tab, "Previous month"));
         const back = liveCell(tab, "2026-12-15");
-        wait(100);
-        verify(restX(back, grid) < back.x - 1, "Previous brings December in from the left: " + restX(back, grid));
-        tryVerify(() => Math.abs(restX(back, grid) - back.x) < 0.01, 3000);
-
-        mouseClick(button(tab, "Next month"));
-        tryVerify(() => Math.abs(restX(liveCell(tab, "2027-01-12"), grid) - liveCell(tab, "2027-01-12").x) < 0.01, 3000);
-        mouseClick(button(tab, "Today"));
-        const today = liveCell(tab, "2026-12-03");
-        wait(100);
-        verify(restX(today, grid) < today.x - 1, "Today from January travels back, in from the left: " + restX(today, grid));
-        tryVerify(() => Math.abs(restX(today, grid) - today.x) < 0.01, 3000);
-        verify(hasText(tab, "December 2026"));
+        compare(offset(back, tab), -width, "Previous brings December from a full page to the left");
+        const previous = frames(() => offset(back, tab));
+        verify(previous.some(at => at < -1 && at > -width + 1), "December slides in: " + JSON.stringify(previous));
+        verify(previous.every((at, frame) => frame === 0 || at >= previous[frame - 1]), "December only travels right: " + JSON.stringify(previous));
+        compare(previous[previous.length - 1], 0);
     }
 
-    // The month's title fades in as the month changes.
-    function test_titleFadesInOnAPageTurn() {
+    // Today from five months on turns one page back, today's month next to the month shown, never through
+    // the months between.
+    function test_todayFromFarTurnsOnePage() {
         const tab = make(monthRows());
-        slowMotion(tab);
-        const heading = descendants(tab).find(child => child.text === "December 2026");
-        compare(heading.opacity, 1);
-        mouseClick(button(tab, "Next month"));
-        compare(heading.text, "January 2027");
-        wait(100);
-        verify(heading.opacity < 1, "the title fades in: " + heading.opacity);
-        tryCompare(heading, "opacity", 1, 3000);
+        tab.reducedMotion = true;
+        for (let month = 0; month < 5; month++)
+            mouseClick(button(tab, "Next month"));
+        verify(hasText(tab, "May 2027"), JSON.stringify(shownTexts(tab)));
+        liveMotion(tab);
+        const width = tab.monthView.width;
+        mouseClick(button(tab, "Today"));
+        verify(hasText(tab, "December 2026"), JSON.stringify(shownTexts(tab)));
+        const today = liveCell(tab, "2026-12-03");
+        compare(offset(today, tab), -width, "December starts one page to the left");
+        const samples = frames(() => offset(today, tab));
+        verify(samples.every(at => at >= -width - 0.01 && at <= 0.01), "no farther than one page: " + JSON.stringify(samples));
+        verify(samples.some(at => at < -1 && at > -width + 1), "December slides in: " + JSON.stringify(samples));
+        compare(samples[samples.length - 1], 0);
     }
 
-    // A click lands during the motion: on a cell of the incoming month, and on another day while the
-    // popover is still on its way out.
+    // A turn moves the pages and fades nothing: no item of the month and not the title is part way
+    // transparent on any frame, the chips of November's last days, which hold December's events, included.
+    function test_aTurnChangesNoOpacity() {
+        const tab = make(monthRows());
+        liveMotion(tab);
+        const heading = descendants(tab).find(child => child.text === "December 2026");
+        const fading = () => [heading].concat(descendants(tab.monthView)).filter(item => shown(item) && item.opacity > 0 && item.opacity < 1).map(item => typeName(item) + " " + item.opacity);
+        for (const go of ["Previous month", "Next month", "Next month", "Today"]) {
+            mouseClick(button(tab, go));
+            const samples = frames(fading);
+            for (const [frame, faded] of samples.entries())
+                compare(faded.length, 0, go + ", frame " + frame + ": " + JSON.stringify(faded));
+            if (go === "Previous month")
+                verify(chipsShown(tab).length > 0, "November's grid shows the chips of 03/12 and 04/12");
+        }
+    }
+
+    // A click lands during the motion: on a cell of the incoming month, and on another day, clear of the
+    // popover, while the popover is still on its way out.
     function test_clickDuringMotionActs() {
         const tab = make(monthRows());
         slowMotion(tab);
         const popover = tab.dayPopover;
+        const left = liveCell(tab, "2026-12-15");
         mouseClick(button(tab, "Next month"));
-        wait(50);
-        mouseClick(liveCell(tab, "2027-01-14"));
+        const monday = liveCell(tab, "2027-01-04");
+        tryVerify(() => offset(monday, tab) < tab.monthView.width / 2, 3000, "January is half in");
+        verify(offset(monday, tab) > 1, "January is still on its way");
+        mouseClick(monday);
         tryVerify(() => popover.opened, 3000);
-        compare(popover.day, "2027-01-14");
-        verify(Math.abs(restX(liveCell(tab, "2027-01-14"), tab.monthView) - liveCell(tab, "2027-01-14").x) < 0.01, "the click puts the month at rest under the popover");
+        compare(popover.day, "2027-01-04");
+        compare(offset(monday, tab), 0, "the click puts the month at rest under the popover");
+        compare(offset(left, tab), -tab.monthView.width, "and December a full page off");
         keyClick(Qt.Key_Escape);
         wait(50);
         verify(popover.visible, "the popover is still leaving");
-        mouseClick(liveCell(tab, "2027-01-05"));
+        mouseClick(liveCell(tab, "2027-01-10"));
         tryVerify(() => popover.opened, 3000);
-        compare(popover.day, "2027-01-05");
+        compare(popover.day, "2027-01-10");
     }
 
     // The day popover grows from its cell's side and fades in, focus in it from the first frame; it
@@ -1046,13 +1105,18 @@ TestCase {
         compare(entering.parent.opacity, 1);
         verify(!shown(left) || left.parent === entering.parent, "no page is left behind on screen");
         compare(descendants(tab).find(child => child.text === "January 2027").opacity, 1);
+        const still = frames(() => offset(liveCell(tab, "2027-01-12"), tab));
+        verify(still.every(at => at === 0), "nothing moves: " + JSON.stringify(still));
         mouseClick(entering);
         verify(tab.dayPopover.visible, "the popover is there at once");
         compare(tab.dayPopover.scale, 1);
         compare(tab.dayPopover.opacity, 1);
         keyClick(Qt.Key_Escape);
         verify(!tab.dayPopover.visible, "and closed at once");
+        for (let month = 0; month < 4; month++)
+            mouseClick(button(tab, "Next month"));
         mouseClick(button(tab, "Today"));
+        compare(offset(liveCell(tab, "2026-12-03"), tab), 0, "Today from May lands at once");
         tab.shown = false;
         tab.shown = true;
         compare(named(tab, "content").opacity, 1);

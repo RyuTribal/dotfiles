@@ -347,6 +347,8 @@ TestCase {
         tryVerify(() => popover.opened);
         compare(popover.x, tab.width - popover.width);
         compare(popoverRows(tab).length, 11);
+        // Eleven rows are taller than the tab: the popover takes the tab's height and scrolls them.
+        tryCompare(popover, "height", tab.height);
         verify(popover.y >= 0 && popover.y + popover.height <= tab.height + 0.5, "down " + popover.y + " + " + popover.height);
     }
 

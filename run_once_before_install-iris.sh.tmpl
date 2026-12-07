@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Fresh-machine bootstrap for iris, the desktop shell. chezmoi runs it before it writes any file.
+# It exits at once where iris is installed; iris-sync.sh follows the pin from then on. After changing the
+# code, run ~/programming/iris/install.sh (the development checkout; chezmoi never touches it).
+set -euo pipefail
+[ -f "${XDG_STATE_HOME:-$HOME/.local/state}/iris/install/commit" ] && exit 0
+
+{{ if not (regexMatch "^[0-9a-f]{40}$" .iris.rev) }}{{ fail "iris pin is not a full 40-hex commit" }}{{ end }}
+pin={{ .iris.rev | squote }}
+repo="$HOME/.local/share/iris/deploy"   # deploy clone, never the development checkout in ~/programming/iris
+repo_url="git@github.com:RyuTribal/iris.git"   # private, over SSH
+
+# install.sh runs the gate: qmlformat, qmllint and qmltestrunner from Qt 6, the harness's bwrap, KWin and
+# Hyprland, and jq, rsync, grim and ImageMagick.
+missing=()
+for tool in git qs rsync jq bwrap grim magick kwin_wayland Hyprland /usr/lib/qt6/bin/qmltestrunner /usr/lib/qt6/bin/qmllint /usr/lib/qt6/bin/qmlformat; do
+    command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+    echo "iris bootstrap: missing ${missing[*]}." >&2
+    echo "Run: sudo pacman -S --needed git rsync jq bubblewrap grim imagemagick kwin hyprland qt6-declarative (qs is quickshell-git from the AUR), then chezmoi apply again." >&2
+    exit 1
+fi
+if [ ! -d "$repo/.git" ]; then
+    mkdir -p "$(dirname "$repo")"
+    if ! git clone "$repo_url" "$repo"; then
+        echo "iris bootstrap: could not clone $repo_url." >&2
+        echo "Clone iris into $repo by hand, then run chezmoi apply again." >&2
+        exit 1
+    fi
+fi
+dirty=$(git -C "$repo" status --porcelain) || { echo "iris bootstrap: git status failed in $repo." >&2; exit 1; }
+if [ -n "$dirty" ]; then
+    echo "iris bootstrap: $repo has local changes; commit or stash them, then run chezmoi apply again." >&2
+    exit 1
+fi
+if ! { git -C "$repo" fetch --quiet origin && git -C "$repo" checkout --quiet --detach "$pin"; }; then
+    echo "iris bootstrap: could not fetch or check out $pin from $repo_url; run chezmoi apply again when it is reachable." >&2
+    exit 1
+fi
+exec "$repo/install.sh"

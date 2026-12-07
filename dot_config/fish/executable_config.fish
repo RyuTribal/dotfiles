@@ -23,7 +23,7 @@ if status is-interactive # Commands to run in interactive sessions can go here
     # `ls .config` became `eza --icons .config`. Attach the value with `=`.
     alias ls 'eza --icons=auto'
     alias clear "printf '\033[2J\033[3J\033[1;1H'"
-    alias q 'qs -c ii'
+    alias q 'qs -c iris'
     alias kssh 'kitten ssh'
     
 end

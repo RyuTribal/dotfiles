@@ -22,6 +22,8 @@
 .config/axon/axon.toml
 # axon's machine data, including the deploy clone the bootstrap and sync scripts build from.
 .local/share/axon
+# iris's deploy clone, which its bootstrap and sync scripts install from.
+.local/share/iris
 
 # Apps rewrite these at runtime: plasma-apply-colorscheme and the axon theme engine write kdeglobals
 # and kcminputrc, and Qt writes Trolltech.conf. gtk-3.0/gtk.css is not managed and must never come

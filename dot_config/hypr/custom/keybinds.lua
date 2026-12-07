@@ -3,7 +3,7 @@
 --#! User
 -- Converted from hyprlang by hyprlang2lua, then hand-corrected.
 
-hl.bind("CTRL+SUPER + Slash", hl.dsp.exec_cmd("xdg-open ~/.config/illogical-impulse/config.json")) -- Edit shell config
+hl.bind("CTRL+SUPER + Slash", hl.dsp.exec_cmd("xdg-open ~/.config/iris/config.json")) -- Edit shell config
 hl.bind("CTRL+SUPER+ALT + Slash", hl.dsp.exec_cmd("xdg-open ~/.config/hypr/custom/keybinds.lua")) -- Edit extra keybinds
 hl.bind("CTRL+SUPER + C", hl.dsp.exec_cmd("~/.config/hypr/custom/scripts/launch_private_fish.sh"), { description = "Private fish shell" }) -- Private fish shell (no history)
 -- was `unbind = Super, J`: drop the default bar-toggle bind before rebinding
@@ -21,4 +21,4 @@ hl.bind("CTRL+SUPER+SHIFT + BracketLeft", hl.dsp.exec_cmd("~/.config/hypr/custom
 
 hl.bind("CTRL+SUPER+SHIFT + C", hl.dsp.exec_cmd("kitty \"python3\""), { description = "open python" })
 
-hl.bind("SUPER + U", hl.dsp.exec_cmd("qs -c $qsConfig ipc call sweep toggle"), { description = "Disk usage inspector (sweep)" }) -- Disk usage inspector
+hl.bind("SUPER + U", hl.dsp.exec_cmd("qs -c iris ipc call sweep toggle"), { description = "Disk usage inspector (sweep)" }) -- Disk usage inspector

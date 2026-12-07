@@ -154,7 +154,7 @@ hl.window_rule({
 
 hl.window_rule({
     match = {
-        title = "^(illogical-impulse Settings)$",
+        title = "^(iris settings)$",
     },
     float = true,
 })

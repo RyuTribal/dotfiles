@@ -9,10 +9,6 @@
 -- would work. Hyprland 0.57 again allows catchall only inside a submap, so that one
 -- bind sits in hl.define_submap("global", ...) in hyprland/keybinds.lua.
 
--- Env vars must be real env vars, not Lua locals: the exec_cmd strings below
--- rely on the shell expanding $qsConfig (e.g. `qs -c $qsConfig`).
-hl.env("qsConfig", "ii")
-
 -- Workspace group helpers (replaces hyprland/scripts/workspace_action.sh)
 require("hyprland.lib")
 

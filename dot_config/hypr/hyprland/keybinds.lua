@@ -6,38 +6,42 @@
 -- These absolutely need to be on top, or they won't work consistently
 -- Converted from hyprlang by hyprlang2lua, then hand-corrected.
 
-hl.bind("SUPER + Space", hl.dsp.global("quickshell:overviewToggle"), { description = "Toggle overview" }) -- Toggle overview/launcher
--- bindid = Super, Super_R, Toggle overview, global, quickshell:overviewToggleRelease # [hidden] Toggle overview/launcher
-hl.bind("SUPER + Space", hl.dsp.exec_cmd("qs -c $qsConfig ipc call TEST_ALIVE || pkill fuzzel || fuzzel")) -- [hidden] Launcher (fallback)
--- bind = Super, Super_R, exec, qs -c $qsConfig ipc call TEST_ALIVE || pkill fuzzel || fuzzel # [hidden] Launcher (fallback)
+-- True only when iris is loaded: `shell ready` prints true from a loaded shell and nothing else does.
+-- Each fallback bind runs its fallback when this fails.
+local IRIS_UP = [[ [ "$(timeout 2 qs -c iris ipc call shell ready 2>/dev/null)" = true ] ]]
+
+hl.bind("SUPER + Space", hl.dsp.global("iris:overviewToggle"), { description = "Toggle overview" }) -- Toggle overview/launcher
+-- bindid = Super, Super_R, Toggle overview, global, iris:overviewToggleRelease # [hidden] Toggle overview/launcher
+hl.bind("SUPER + Space", hl.dsp.exec_cmd(IRIS_UP .. " || pkill fuzzel || fuzzel")) -- [hidden] Launcher (fallback)
+-- bind = Super, Super_R, exec, IRIS_UP || pkill fuzzel || fuzzel # [hidden] Launcher (fallback)
 -- was `binditn = Super, catchall`. Since 0.57 catchall is a key and Hyprland allows it only inside a submap;
 -- submap_universal makes it match in the default submap too.
 hl.define_submap("global", function()
-    hl.bind("SUPER + catchall", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt"), { submap_universal = true, non_consuming = true, transparent = true, ignore_mods = true }) -- [hidden]
+    hl.bind("SUPER + catchall", hl.dsp.global("iris:overviewToggleReleaseInterrupt"), { submap_universal = true, non_consuming = true, transparent = true, ignore_mods = true }) -- [hidden]
 end)
-hl.bind("CTRL + Super_L", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
-hl.bind("CTRL + Super_R", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
-hl.bind("SUPER + mouse:272", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
-hl.bind("SUPER + mouse:273", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
-hl.bind("SUPER + mouse:274", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
-hl.bind("SUPER + mouse:275", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
-hl.bind("SUPER + mouse:276", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
-hl.bind("SUPER + mouse:277", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
-hl.bind("SUPER + mouse_up", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
-hl.bind("SUPER + mouse_down", hl.dsp.global("quickshell:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("CTRL + Super_L", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("CTRL + Super_R", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("SUPER + mouse:272", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("SUPER + mouse:273", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("SUPER + mouse:274", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("SUPER + mouse:275", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("SUPER + mouse:276", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("SUPER + mouse:277", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("SUPER + mouse_up", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
+hl.bind("SUPER + mouse_down", hl.dsp.global("iris:overviewToggleReleaseInterrupt")) -- [hidden]
 
-hl.bind("Super_L", hl.dsp.global("quickshell:workspaceNumber"), { transparent = true, ignore_mods = true }) -- [hidden]
-hl.bind("Super_R", hl.dsp.global("quickshell:workspaceNumber"), { transparent = true, ignore_mods = true }) -- [hidden]
-hl.bind("SUPER + V", hl.dsp.global("quickshell:overviewClipboardToggle"), { description = "Clipboard history >> clipboard" }) -- Clipboard history >> clipboard
-hl.bind("SUPER + Period", hl.dsp.global("quickshell:overviewEmojiToggle"), { description = "Emoji >> clipboard" }) -- Emoji >> clipboard
-hl.bind("SUPER + Comma", hl.dsp.global("quickshell:overviewGlyphToggle"), { description = "Emoji >> clipboard" }) -- NerdFont >> clipboard
-hl.bind("SUPER + N", hl.dsp.global("quickshell:sidebarRightToggle"), { description = "Toggle right sidebar" }) -- Toggle right sidebar
-hl.bind("SUPER + A", hl.dsp.global("quickshell:topMenuToggle"), { description = "Toggle top menu" }) -- Toggle top menu
-hl.bind("SUPER + H", hl.dsp.global("quickshell:cheatsheetToggle"), { description = "Toggle cheatsheet" }) -- Toggle cheatsheet
-hl.bind("SUPER + P", hl.dsp.global("quickshell:mediaControlsToggle"), { description = "Toggle media controls" }) -- Toggle media controls
-hl.bind("CTRL+ALT + Delete", hl.dsp.global("quickshell:sessionToggle"), { description = "Toggle session menu" }) -- Toggle session menu
-hl.bind("SUPER+SHIFT + B", hl.dsp.global("quickshell:barToggle"), { description = "Toggle bar" }) -- Toggle bar
-hl.bind("CTRL+ALT + Delete", hl.dsp.exec_cmd("qs -c $qsConfig ipc call TEST_ALIVE || pkill wlogout || { f=$HOME/.local/state/axon/theme/current/wlogout.css; if [ -r \"$f\" ]; then wlogout -p layer-shell -C \"$f\"; else wlogout -p layer-shell; fi; }")) -- [hidden] Session menu (fallback)
+hl.bind("Super_L", hl.dsp.global("iris:workspaceNumber"), { transparent = true, ignore_mods = true }) -- [hidden]
+hl.bind("Super_R", hl.dsp.global("iris:workspaceNumber"), { transparent = true, ignore_mods = true }) -- [hidden]
+hl.bind("SUPER + V", hl.dsp.global("iris:overviewClipboardToggle"), { description = "Clipboard history >> clipboard" }) -- Clipboard history >> clipboard
+hl.bind("SUPER + Period", hl.dsp.global("iris:overviewEmojiToggle"), { description = "Emoji >> clipboard" }) -- Emoji >> clipboard
+hl.bind("SUPER + Comma", hl.dsp.global("iris:overviewGlyphToggle"), { description = "Emoji >> clipboard" }) -- NerdFont >> clipboard
+hl.bind("SUPER + N", hl.dsp.global("iris:sidebarRightToggle"), { description = "Toggle right sidebar" }) -- Toggle right sidebar
+hl.bind("SUPER + A", hl.dsp.global("iris:topMenuToggle"), { description = "Toggle top menu" }) -- Toggle top menu
+hl.bind("SUPER + H", hl.dsp.global("iris:cheatsheetToggle"), { description = "Toggle cheatsheet" }) -- Toggle cheatsheet
+hl.bind("SUPER + P", hl.dsp.global("iris:topMenuMedia"), { description = "Toggle media controls" }) -- Toggle media controls
+hl.bind("CTRL+ALT + Delete", hl.dsp.global("iris:sessionToggle"), { description = "Toggle session menu" }) -- Toggle session menu
+hl.bind("SUPER+SHIFT + B", hl.dsp.global("iris:barToggle"), { description = "Toggle bar" }) -- Toggle bar
+hl.bind("CTRL+ALT + Delete", hl.dsp.exec_cmd(IRIS_UP .. " || pkill wlogout || { f=$HOME/.local/state/axon/theme/current/wlogout.css; if [ -r \"$f\" ]; then wlogout -p layer-shell -C \"$f\"; else wlogout -p layer-shell; fi; }")) -- [hidden] Session menu (fallback)
 
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("axon brightness.step delta=5"), { locked = true, repeating = true, description = "Brightness up" }) -- [hidden]
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("axon brightness.step delta=-5"), { locked = true, repeating = true, description = "Brightness down" }) -- [hidden]
@@ -49,14 +53,14 @@ hl.bind("SUPER+SHIFT + M", hl.dsp.exec_cmd("axon audio.toggle_mute target=sink")
 hl.bind("ALT + XF86AudioMute", hl.dsp.exec_cmd("axon audio.toggle_mute target=source"), { locked = true, description = "Mic mute" }) -- [hidden]
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("axon audio.toggle_mute target=source"), { locked = true, description = "Mic mute" }) -- [hidden]
 hl.bind("SUPER+ALT + M", hl.dsp.exec_cmd("axon audio.toggle_mute target=source"), { locked = true, description = "Toggle mic" }) -- [hidden]
-hl.bind("CTRL+SUPER + T", hl.dsp.global("quickshell:wallpaperSelectorToggle"), { description = "Toggle wallpaper selector" }) -- Wallpaper selector
-hl.bind("CTRL+SUPER + R", hl.dsp.exec_cmd("killall ags agsv1 gjs qs quickshell; qs -c $qsConfig &")) -- Restart widgets
+hl.bind("CTRL+SUPER + T", hl.dsp.global("iris:wallpaperSelectorToggle"), { description = "Toggle wallpaper selector" }) -- Wallpaper selector
+hl.bind("CTRL+SUPER + R", hl.dsp.exec_cmd("systemctl --user reset-failed iris.service; systemctl --user restart iris.service")) -- Restart widgets
 
 --#! Utilities
 -- Screenshot, Record, OCR, Color picker, Clipboard history
-hl.bind("SUPER + V", hl.dsp.exec_cmd([[qs -c $qsConfig ipc call TEST_ALIVE || pkill fuzzel || axon call clipboard.list collection=history limit=500 --json | jq -r '.result.items[] | "\(.id)\t\(.preview)"' | fuzzel --match-mode fzf --dmenu | cut -f1 | xargs -r -I{} axon call clipboard.copy 'id="{}"']]), { description = "Copy clipboard history entry (axon)" }) -- [hidden] Clipboard history >> clipboard (fallback)
-hl.bind("SUPER + Period", hl.dsp.exec_cmd("qs -c $qsConfig ipc call TEST_ALIVE || pkill fuzzel || ~/.config/hypr/hyprland/scripts/fuzzel-emoji.sh copy"), { description = "Copy an emoji" }) -- [hidden] Emoji >> clipboard (fallback)
-hl.bind("SUPER+SHIFT + S", hl.dsp.exec_cmd("qs -p ~/.config/quickshell/$qsConfig/screenshot.qml || pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent"), { description = "Screen snip" }) -- Screen snip
+hl.bind("SUPER + V", hl.dsp.exec_cmd(IRIS_UP .. [[ || pkill fuzzel || axon call clipboard.list collection=history limit=500 --json | jq -r '.result.items[] | "\(.id)\t\(.preview)"' | fuzzel --match-mode fzf --dmenu | cut -f1 | xargs -r -I{} axon call clipboard.copy 'id="{}"']]), { description = "Copy clipboard history entry (axon)" }) -- [hidden] Clipboard history >> clipboard (fallback)
+hl.bind("SUPER + Period", hl.dsp.exec_cmd(IRIS_UP .. " || pkill fuzzel || ~/.config/hypr/hyprland/scripts/fuzzel-emoji.sh copy"), { description = "Copy an emoji" }) -- [hidden] Emoji >> clipboard (fallback)
+hl.bind("SUPER+SHIFT + S", hl.dsp.exec_cmd("qs -p ~/.config/quickshell/iris/screenshot.qml || pidof slurp || hyprshot --freeze --clipboard-only --mode region --silent"), { description = "Screen snip" }) -- Screen snip
 -- OCR
 hl.bind("SUPER+SHIFT + T", hl.dsp.exec_cmd("grim -g \"$(slurp $SLURP_ARGS)\" \"tmp.png\" && tesseract \"tmp.png\" - | wl-copy && rm \"tmp.png\""), { description = "Character recognition" }) -- [hidden]
 -- Color picker
@@ -232,7 +236,8 @@ hl.bind("SUPER + Q", hl.dsp.exec_cmd("brave")) -- Browser
 hl.bind("SHIFT+SUPER + Q", hl.dsp.exec_cmd("brave --incognito"))
 hl.bind("SUPER+SHIFT + W", hl.dsp.exec_cmd("~/.config/hypr/hyprland/scripts/launch_first_available.sh \"wps\" \"onlyoffice-desktopeditors\"")) -- Office software
 hl.bind("CTRL+SUPER + V", hl.dsp.exec_cmd("~/.config/hypr/hyprland/scripts/launch_first_available.sh \"pavucontrol-qt\" \"pavucontrol\"")) -- Volume mixer
-hl.bind("SUPER + I", hl.dsp.exec_cmd("XDG_CURRENT_DESKTOP=gnome ~/.config/hypr/hyprland/scripts/launch_first_available.sh \"qs -p ~/.config/quickshell/$qsConfig/settings.qml\" \"systemsettings\" \"gnome-control-center\" \"better-control\"")) -- Settings app
+hl.bind("SUPER + I", hl.dsp.global("iris:settingsToggle"), { description = "Settings app" }) -- Settings app
+hl.bind("SUPER + I", hl.dsp.exec_cmd(IRIS_UP .. " || XDG_CURRENT_DESKTOP=gnome ~/.config/hypr/hyprland/scripts/launch_first_available.sh \"systemsettings\" \"gnome-control-center\" \"better-control\"")) -- [hidden] Settings app (fallback)
 hl.bind("CTRL+SHIFT + Escape", hl.dsp.exec_cmd("~/.config/hypr/hyprland/scripts/launch_first_available.sh \"command -v btop && kitty -1 fish -c btop\" \"gnome-system-monitor\" \"plasma-systemmonitor --page-name Processes\"")) -- Task manager
 
 -- Cursed stuff

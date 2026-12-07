@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Keeps iris on the commit these dotfiles pin. chezmoi runs it before it writes any file, and again each
+# time the pin in .chezmoidata/iris.toml changes.
+set -euo pipefail
+{{ if not (regexMatch "^[0-9a-f]{40}$" .iris.rev) }}{{ fail "iris pin is not a full 40-hex commit" }}{{ end }}
+pin={{ .iris.rev | squote }}
+repo="$HOME/.local/share/iris/deploy"   # deploy clone, never the development checkout in ~/programming/iris
+repo_url="git@github.com:RyuTribal/iris.git"   # private, over SSH
+record="${XDG_STATE_HOME:-$HOME/.local/state}/iris/install/commit"   # install.sh writes it once iris is up
+
+# No iris yet: install-iris.sh, which runs right after this script, installs the pinned commit. It runs once
+# per machine, so after removing iris by hand run ~/.local/share/iris/deploy/install.sh.
+[ -f "$record" ] || exit 0
+[ "$(cat "$record")" = "$pin" ] && exit 0
+
+if [ ! -d "$repo/.git" ]; then
+    mkdir -p "$(dirname "$repo")"
+    if ! git clone "$repo_url" "$repo"; then
+        echo "iris sync: could not clone $repo_url." >&2
+        echo "Clone iris into $repo by hand, then run chezmoi apply again." >&2
+        exit 1
+    fi
+fi
+dirty=$(git -C "$repo" status --porcelain) || { echo "iris sync: $repo is not a git checkout." >&2; exit 1; }
+if [ -n "$dirty" ]; then
+    echo "iris sync: iris is at $(cat "$record"), these dotfiles want $pin, and $repo has local changes." >&2
+    echo "Commit or stash them, then run chezmoi apply again." >&2
+    exit 1
+fi
+if ! { git -C "$repo" fetch --quiet origin && git -C "$repo" checkout --quiet --detach "$pin"; }; then
+    echo "iris sync: could not fetch or check out $pin; run chezmoi apply again when the remote is reachable." >&2
+    exit 1
+fi
+exec "$repo/install.sh"

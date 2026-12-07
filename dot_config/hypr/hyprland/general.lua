@@ -31,12 +31,12 @@ hl.gesture({
 hl.gesture({
     fingers = 4,
     direction = "up",
-    action = function() hl.dispatch(hl.dsp.global("quickshell:overviewToggle")) end,
+    action = function() hl.dispatch(hl.dsp.global("iris:overviewToggle")) end,
 })
 hl.gesture({
     fingers = 4,
     direction = "down",
-    action = function() hl.dispatch(hl.dsp.global("quickshell:overviewClose")) end,
+    action = function() hl.dispatch(hl.dsp.global("iris:overviewClose")) end,
 })
 
 -- hyprexpo/hyprbars plugin section dropped: neither plugin is installed.

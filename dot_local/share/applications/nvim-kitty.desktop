@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Neovim in kitty
+Comment=Opens a file in nvim inside a kitty window, so it works from xdg-open with no terminal around it
+Exec=kitty -1 nvim %F
+Icon=nvim
+Terminal=false
+NoDisplay=true
+MimeType=application/json;

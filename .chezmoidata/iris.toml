@@ -1,4 +1,4 @@
 # The iris commit these dotfiles deploy. The iris install and sync scripts install it; it must be on
 # the iris remote before an apply that changes it.
 [iris]
-rev = "8ad785459b7f55d5baa7f61e1596bc72b66cfb7c"
+rev = "7815f449a382cde512df5a948854cdfd9c26691d"

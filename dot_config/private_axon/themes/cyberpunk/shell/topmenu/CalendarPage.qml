@@ -373,7 +373,7 @@ Base.CalendarTabState {
     UndoBar {
         offer: Calendar.undoOffer
         remaining: offer => root.undoRemaining(offer)
-        onUndone: Calendar.undo(null)
+        onUndone: Calendar.undo()
         onExpired: offer => root.undoExpired(offer)
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom

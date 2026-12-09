@@ -90,19 +90,30 @@ ShellWindow {
         }
     }
 
+    // The left zone fits its blocks in its width, never past it into the compass: the gaps shrink from 18 to
+    // 8, and when the blocks still need more, the quick actions (all also in the sidebar) are left out.
     RowLayout {
+        id: leftZone
         objectName: "leftZone"
         x: 16
         width: centre.x - 32
         height: window.railHeight
-        spacing: 18
+        spacing: Math.max(8, Math.min(18, (width - blocksWidth - (actionsFit ? quickActions.implicitWidth : 0)) / (gaps + (actionsFit ? 1 : 0))))
+
+        // The blocks before the quick actions at their least, and the gaps between them and the end spacer.
+        readonly property var shown: [mark, power, memory, load, firstRule, claude, secondRule].filter(block => block.visible)
+        readonly property real blocksWidth: shown.reduce((sum, block) => sum + (block.leastWidth ?? block.implicitWidth), 0)
+        readonly property int gaps: shown.length
+        readonly property bool actionsFit: blocksWidth + quickActions.implicitWidth + 8 * (gaps + 1) <= width
 
         Mark {
+            id: mark
             Layout.alignment: Qt.AlignVCenter
             screen: window.shellScreen
         }
 
         Power {
+            id: power
             Layout.alignment: Qt.AlignVCenter
             Layout.fillWidth: true
             Layout.minimumWidth: leastWidth
@@ -112,6 +123,7 @@ ShellWindow {
         }
 
         Memory {
+            id: memory
             Layout.alignment: Qt.AlignVCenter
             Layout.fillWidth: true
             Layout.minimumWidth: leastWidth
@@ -121,15 +133,18 @@ ShellWindow {
         }
 
         Load {
+            id: load
             Layout.alignment: Qt.AlignVCenter
             screen: window.shellScreen
         }
 
         VRule {
+            id: firstRule
             Layout.fillHeight: true
         }
 
         Claude {
+            id: claude
             Layout.alignment: Qt.AlignVCenter
             Layout.fillWidth: true
             Layout.minimumWidth: leastWidth
@@ -139,11 +154,14 @@ ShellWindow {
         }
 
         VRule {
+            id: secondRule
             Layout.fillHeight: true
         }
 
         QuickActions {
+            id: quickActions
             Layout.alignment: Qt.AlignVCenter
+            visible: leftZone.actionsFit
             screen: window.shellScreen
         }
 

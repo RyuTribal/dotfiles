@@ -103,7 +103,7 @@ Base.CalendarWindow {
 
                 // As wide as the widest countdown, so a tick of the countdown moves nothing after it.
                 ColumnLayout {
-                    width: Math.max(implicitWidth, Math.ceil(Math.max(...next.countdownForms.map(form => countdownMetrics.advanceWidth(form)))))
+                    width: Math.max(implicitWidth, Math.ceil(Math.max(...next.countdownForms.map(form => Measure.advance(countdownMetrics, form)))))
                     spacing: 4
 
                     FontMetrics {

@@ -211,7 +211,7 @@ Item {
                     needsAxon: true
                     onClicked: Axon.call("clipboard.set_text", {
                         text: root.notification.body
-                    }, reply => {
+                    }, copy, reply => {
                         copy.symbol = reply.ok ? "inventory" : "error";
                         copy.reason = reply.ok ? "" : DomainScripts.clipboard.refusalText(reply.error?.code ?? "", reply.error?.message ?? "");
                         copy.text = reply.ok ? "Copied" : copy.reason;

@@ -272,6 +272,22 @@ TestCase {
         tryCompare(caret, "x", compass.caretX(1));
     }
 
+    // The tail of the caret's ease is under a pixel and still running: the caret has arrived, so the next
+    // switch leaves its ghost on that cell.
+    function test_aCaretWithinAPixelOfItsCellHasArrived() {
+        const compass = createTemporaryObject(compassComponent, tc);
+        Axon.serve("hypr");
+        const caret = findChild(compass, "caret");
+        tryCompare(caret, "x", compass.caretX(5));
+        caret.x = compass.caretX(5) + 0.0001;
+        const data = Axon.fixture("hypr");
+        data.monitors[0].active_workspace = 2;
+        Axon.serve("hypr", {
+            data
+        });
+        compare(compass.previousIndex, 5);
+    }
+
     function test_withoutAPlayerTheAudioReadoutSaysNoMedia() {
         const audio = createTemporaryObject(audioComponent, tc);
         serveWith("media", {

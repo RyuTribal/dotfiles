@@ -36,6 +36,7 @@ Item {
     readonly property int occupiedCount: counts.filter(count => count > 0).length
     readonly property bool superHeld: Session.superHeld
     property int previousIndex: -1 // the cell the caret left, while its ghost shows
+    property int caretIndex: -1 // the cell the caret was last sent to
 
     implicitWidth: 500
     implicitHeight: 40
@@ -44,15 +45,22 @@ Item {
         return index * cellWidth + cellWidth / 2 - 5;
     }
 
+    // A switch while the caret is still on its way (more than a pixel from its cell; the ease's tail
+    // under a pixel counts as arrived) keeps the ghost on the cell the run began from and takes the
+    // short duration.
     onActiveIndexChanged: {
-        const rapid = caretMove.running;
-        previousIndex = rapid ? previousIndex : Math.round((caret.x + 5 - cellWidth / 2) / cellWidth);
+        const rapid = Math.abs(caret.x - caretX(caretIndex)) >= 1;
+        previousIndex = rapid ? previousIndex : caretIndex;
         caretMove.duration = rapid ? Motion.underlineFloor : Motion.underline;
+        caretIndex = activeIndex;
         caret.x = caretX(activeIndex);
         ghostFade.restart();
     }
     onCellWidthChanged: caret.x = caretX(activeIndex)
-    Component.onCompleted: caret.x = caretX(activeIndex)
+    Component.onCompleted: {
+        caretIndex = activeIndex;
+        caret.x = caretX(activeIndex);
+    }
 
     AxonTopic {
         id: hypr

@@ -92,7 +92,7 @@ RowLayout {
         Accessible.name: "Reload Hyprland and iris"
         onClicked: Axon.call("hypr.reload", {
             token: "user"
-        }, () => Quickshell.reload(true))
+        }, Quickshell, () => Quickshell.reload(true))
 
         Hint {
             tip: "Reload Hyprland and iris"

@@ -1,0 +1,45 @@
+{#- GTK4 and libadwaita colour overrides, plus the two rules the mockup review asked for: square
+    corners everywhere and a filled red-hi plate for destructive buttons (danger is an
+    inversion). ~/.config/gtk-4.0/gtk.css links to this file. -#}
+@define-color accent_color {{ colors.primary.hex }};
+@define-color accent_fg_color {{ colors.on_primary.hex }};
+@define-color accent_bg_color {{ colors.primary.hex }};
+@define-color window_bg_color {{ colors.surface_container.hex }};
+@define-color window_fg_color {{ colors.on_surface.hex }};
+@define-color headerbar_bg_color {{ colors.background.hex }};
+@define-color headerbar_fg_color {{ colors.on_surface.hex }};
+@define-color headerbar_border_color {{ colors.outline_variant.hex }};
+@define-color popover_bg_color {{ colors.surface_container_high.hex }};
+@define-color popover_fg_color {{ colors.on_surface.hex }};
+@define-color dialog_bg_color {{ colors.surface_container.hex }};
+@define-color dialog_fg_color {{ colors.on_surface.hex }};
+@define-color view_bg_color {{ colors.background.hex }};
+@define-color view_fg_color {{ colors.on_surface.hex }};
+@define-color card_bg_color {{ colors.surface_container_high.hex }};
+@define-color card_fg_color {{ colors.on_surface.hex }};
+@define-color sidebar_bg_color {{ colors.surface_dim.hex }};
+@define-color sidebar_fg_color {{ colors.on_surface_variant.hex }};
+@define-color sidebar_border_color {{ colors.outline_variant.hex }};
+@define-color sidebar_backdrop_color {{ colors.surface_dim.hex }};
+@define-color destructive_color {{ colors.error.hex }};
+@define-color destructive_bg_color {{ colors.error_container.hex }};
+@define-color destructive_fg_color {{ colors.on_error_container.hex }};
+@define-color error_color {{ colors.error.hex }};
+@define-color error_bg_color {{ colors.error_container.hex }};
+@define-color error_fg_color {{ colors.on_error_container.hex }};
+@define-color warning_color {{ extra['yel'].hex }};
+@define-color success_color {{ extra['cy'].hex }};
+
+* {
+  border-radius: 0;
+}
+
+button.destructive-action,
+.destructive-action button {
+  background: {{ colors.error_container.hex }};
+  color: {{ colors.on_error_container.hex }};
+}
+
+button.destructive-action:hover {
+  background: {{ extra['red'].hex }};
+}

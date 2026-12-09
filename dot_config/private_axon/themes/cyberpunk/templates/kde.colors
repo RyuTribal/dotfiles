@@ -1,0 +1,152 @@
+{#- A KDE colour scheme from the palette, in the layout of cozy's: red is the focus and
+    selection colour, links are cyan ("linked"), neutral is yellow, negative the red-hi danger
+    colour, positive cy-mid and visited red-mid. Containers are opaque tokens, never the
+    translucent fills, because KDE takes no alpha here. -#}
+[ColorEffects:Disabled]
+Color={{ colors.surface_container.hex }}
+ColorAmount=0.5
+ColorEffect=3
+ContrastAmount=0
+ContrastEffect=0
+IntensityAmount=0
+IntensityEffect=0
+
+[ColorEffects:Inactive]
+ChangeSelectionColor=true
+Color={{ colors.surface_container_lowest.hex }}
+ColorAmount=0.025
+ColorEffect=0
+ContrastAmount=0.1
+ContrastEffect=0
+Enable=true
+IntensityAmount=0
+IntensityEffect=0
+
+[Colors:Button]
+BackgroundAlternate={{ colors.surface_variant.hex }}
+BackgroundNormal={{ colors.surface_container_high.hex }}
+DecorationFocus={{ colors.primary.hex }}
+DecorationHover={{ colors.primary.hex }}
+ForegroundActive={{ colors.on_surface.hex }}
+ForegroundInactive={{ extra['ink-3'].hex }}
+ForegroundLink={{ extra['cy'].hex }}
+ForegroundNegative={{ colors.error.hex }}
+ForegroundNeutral={{ extra['yel'].hex }}
+ForegroundNormal={{ colors.on_surface.hex }}
+ForegroundPositive={{ extra['cy-mid'].hex }}
+ForegroundVisited={{ extra['red-mid'].hex }}
+
+[Colors:Complementary]
+BackgroundAlternate={{ colors.surface.hex }}
+BackgroundNormal={{ colors.surface_container.hex }}
+DecorationFocus={{ colors.primary.hex }}
+DecorationHover={{ colors.primary.hex }}
+ForegroundActive={{ colors.inverse_surface.hex }}
+ForegroundInactive={{ extra['ink-3'].hex }}
+ForegroundLink={{ extra['cy'].hex }}
+ForegroundNegative={{ colors.error.hex }}
+ForegroundNeutral={{ extra['yel'].hex }}
+ForegroundNormal={{ colors.on_surface_variant.hex }}
+ForegroundPositive={{ extra['cy-mid'].hex }}
+ForegroundVisited={{ extra['red-mid'].hex }}
+
+[Colors:Header]
+BackgroundAlternate={{ colors.surface_container.hex }}
+BackgroundNormal={{ colors.surface_container.hex }}
+DecorationFocus={{ colors.primary.hex }}
+DecorationHover={{ colors.primary.hex }}
+ForegroundActive={{ colors.inverse_surface.hex }}
+ForegroundInactive={{ extra['ink-3'].hex }}
+ForegroundLink={{ extra['cy'].hex }}
+ForegroundNegative={{ colors.error.hex }}
+ForegroundNeutral={{ extra['yel'].hex }}
+ForegroundNormal={{ colors.on_surface_variant.hex }}
+ForegroundPositive={{ extra['cy-mid'].hex }}
+ForegroundVisited={{ extra['red-mid'].hex }}
+
+[Colors:Header][Inactive]
+BackgroundAlternate={{ colors.surface_container.hex }}
+BackgroundNormal={{ colors.surface_container.hex }}
+DecorationFocus={{ colors.primary.hex }}
+DecorationHover={{ colors.primary.hex }}
+ForegroundActive={{ colors.inverse_surface.hex }}
+ForegroundInactive={{ extra['ink-3'].hex }}
+ForegroundLink={{ extra['cy'].hex }}
+ForegroundNegative={{ colors.error.hex }}
+ForegroundNeutral={{ extra['yel'].hex }}
+ForegroundNormal={{ colors.on_surface_variant.hex }}
+ForegroundPositive={{ extra['cy-mid'].hex }}
+ForegroundVisited={{ extra['red-mid'].hex }}
+
+[Colors:Selection]
+BackgroundAlternate={{ colors.primary.hex }}
+BackgroundNormal={{ colors.primary.hex }}
+DecorationFocus={{ colors.primary.hex }}
+DecorationHover={{ colors.secondary.hex }}
+ForegroundActive={{ colors.on_primary.hex }}
+ForegroundInactive={{ colors.on_primary.hex }}
+ForegroundLink={{ extra['cy'].hex }}
+ForegroundNegative={{ colors.on_primary.hex }}
+ForegroundNeutral={{ extra['yel'].hex }}
+ForegroundNormal={{ colors.on_primary.hex }}
+ForegroundPositive={{ extra['cy-mid'].hex }}
+ForegroundVisited={{ extra['red-lo'].hex }}
+
+[Colors:Tooltip]
+BackgroundAlternate={{ colors.surface_variant.hex }}
+BackgroundNormal={{ colors.surface_container.hex }}
+DecorationFocus={{ colors.primary.hex }}
+DecorationHover={{ colors.primary.hex }}
+ForegroundActive={{ colors.on_surface.hex }}
+ForegroundInactive={{ extra['ink-3'].hex }}
+ForegroundLink={{ extra['cy'].hex }}
+ForegroundNegative={{ colors.error.hex }}
+ForegroundNeutral={{ extra['yel'].hex }}
+ForegroundNormal={{ colors.on_surface.hex }}
+ForegroundPositive={{ extra['cy-mid'].hex }}
+ForegroundVisited={{ extra['red-mid'].hex }}
+
+[Colors:View]
+BackgroundAlternate={{ colors.surface_container.hex }}
+BackgroundNormal={{ colors.background.hex }}
+DecorationFocus={{ colors.primary.hex }}
+DecorationHover={{ colors.primary_fixed_dim.hex }}
+ForegroundActive={{ colors.inverse_surface.hex }}
+ForegroundInactive={{ extra['ink-3'].hex }}
+ForegroundLink={{ extra['cy'].hex }}
+ForegroundNegative={{ colors.error.hex }}
+ForegroundNeutral={{ extra['yel'].hex }}
+ForegroundNormal={{ colors.on_surface.hex }}
+ForegroundPositive={{ extra['cy-mid'].hex }}
+ForegroundVisited={{ extra['red-mid'].hex }}
+
+[Colors:Window]
+BackgroundAlternate={{ colors.surface_variant.hex }}
+BackgroundNormal={{ colors.surface_container.hex }}
+DecorationFocus={{ colors.primary.hex }}
+DecorationHover={{ colors.primary.hex }}
+ForegroundActive={{ colors.primary.hex }}
+ForegroundInactive={{ extra['ink-3'].hex }}
+ForegroundLink={{ extra['cy'].hex }}
+ForegroundNegative={{ colors.error.hex }}
+ForegroundNeutral={{ extra['yel'].hex }}
+ForegroundNormal={{ colors.on_surface_variant.hex }}
+ForegroundPositive={{ extra['cy-mid'].hex }}
+ForegroundVisited={{ extra['red-mid'].hex }}
+
+[General]
+ColorScheme={{ theme.name }}
+Name={{ theme.name }} ({{ mode }})
+shadeSortColumn=true
+
+[KDE]
+contrast=4
+frameContrast=0.2
+
+[WM]
+activeBackground=#ff{{ colors.surface_container_highest.hex_stripped }}
+activeBlend=252,252,252
+activeForeground={{ colors.on_surface.hex }}
+inactiveBackground=#ff{{ colors.surface_container.hex_stripped }}
+inactiveBlend=161,169,177
+inactiveForeground={{ colors.on_surface_variant.hex }}

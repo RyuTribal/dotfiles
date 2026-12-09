@@ -54,6 +54,7 @@ hl.bind("ALT + XF86AudioMute", hl.dsp.exec_cmd("axon audio.toggle_mute target=so
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("axon audio.toggle_mute target=source"), { locked = true, description = "Mic mute" }) -- [hidden]
 hl.bind("SUPER+ALT + M", hl.dsp.exec_cmd("axon audio.toggle_mute target=source"), { locked = true, description = "Toggle mic" }) -- [hidden]
 hl.bind("CTRL+SUPER + T", hl.dsp.global("iris:wallpaperSelectorToggle"), { description = "Toggle wallpaper selector" }) -- Wallpaper selector
+hl.bind("CTRL+SUPER + Y", hl.dsp.global("iris:themeMenuToggle"), { description = "Toggle theme menu" }) -- Theme menu
 hl.bind("CTRL+SUPER + R", hl.dsp.exec_cmd("systemctl --user reset-failed iris.service; systemctl --user restart iris.service")) -- Restart widgets
 
 --#! Utilities

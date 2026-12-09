@@ -1,0 +1,63 @@
+# Cyberpunk's design tokens. Every surface is square, so every radius is 0; the shell's cut
+# corners are clip paths, not radii. Sizes and motion come from cyber.css, the Main board and the
+# game's own timings (research/reference.md 7.3-7.10): short, flat, no overshoot.
+#
+# tokens.toml has no table for these yet (the schema is rounding, font_size, sizes, motion), so
+# they live here as notes until the shell task adds one:
+#   spacing (4pt): xs 4, sm 8, md 12, lg 16, xl 24, xxl 32, x3 48, x4 64
+#   cut corners:   cut-tr 10, cut-br 8, cut-bl 8, cut-2 14, cut-4 6, cells 3; bracket arm 10
+
+[rounding]
+unsharpen = 0
+unsharpenmore = 0
+verysmall = 0
+small = 0
+normal = 0
+large = 0
+verylarge = 0
+full = 0
+screen = 0
+window = 0                  # also Hyprland decoration.rounding
+
+[font_size]                 # px; cyber.css .lbl 9, .t-xs 11, .t-sm 13, body 15, .t-lg 19, .title 24
+smallest = 9
+smaller = 11
+small = 13
+normal = 15
+large = 17
+larger = 19
+huge = 22
+hugeass = 26
+title = 24
+
+[sizes]
+gaps_in = 5                 # Main board: gaps_in 5, gaps_out 10
+gaps_out = 10
+gaps_workspaces = 50
+border = 1
+elevation_margin = 10
+
+[motion.curves]             # the shell binds these names; here none overshoots
+expressiveFastSpatial = [0.23, 1, 0.32, 1, 1, 1]          # quint out
+expressiveDefaultSpatial = [0.23, 1, 0.32, 1, 1, 1]       # quint out
+expressiveSlowSpatial = [0.165, 0.84, 0.44, 1, 1, 1]      # quart out
+expressiveEffects = [0, 0, 1, 1, 1, 1]                    # linear: opacity is linear in the game
+emphasized = [0.77, 0, 0.175, 1, 1, 1]                    # quart in-out
+emphasizedFirstHalf = [0.55, 0.055, 0.675, 0.19, 1, 1]          # cubic in
+emphasizedLastHalf = [0.215, 0.61, 0.355, 1, 1, 1]           # cubic out
+emphasizedAccel = [0.55, 0.055, 0.675, 0.19, 1, 1]        # cubic in
+emphasizedDecel = [0.23, 1, 0.32, 1, 1, 1]                # quint out
+standard = [0.37, 0, 0.63, 1, 1, 1]                       # sine in-out
+standardAccel = [0.55, 0.055, 0.675, 0.19, 1, 1]          # cubic in
+standardDecel = [0.215, 0.61, 0.355, 1, 1, 1]             # cubic out
+
+[motion.presets]            # durations: the game's common 0.1, 0.2, 0.25 and 0.4 s
+elementMove = { duration = 250, curve = "expressiveDefaultSpatial", velocity = 900 }
+elementMoveEnter = { duration = 250, curve = "emphasizedDecel", velocity = 900 }
+elementMoveExit = { duration = 166, curve = "emphasizedAccel", velocity = 900 }   # BracketHide
+elementMoveFast = { duration = 100, curve = "expressiveEffects", velocity = 1200 }
+clickBounce = { duration = 100, curve = "expressiveFastSpatial", velocity = 1200 }
+scroll = { duration = 200, curve = "standardDecel" }
+menuDecel = { duration = 250, easing = "OutQuint" }
+bracketShow = { duration = 429, easing = "InOutSine" }    # Notifications board storyboard
+bracketHide = { duration = 166, easing = "Linear" }

@@ -1,0 +1,104 @@
+# Cyberpunk's one palette (40.18). Every colour is a cyber.css token converted with
+# tools_oklch.py; translucent tokens carry their alpha. Red is the everyday ink, cyan marks
+# "yours / linked", yellow is for objectives only, and danger is an inversion: a red-hi plate
+# with void text. Yellow lives in [dark.extra] alone: the shell's objective marks read extra.yel,
+# while the tertiary and secondary_fixed roles colour calendar feeds without their own colour
+# (calendar.js SLOTS: slot 0 and 5 tertiary, 2 tertiary_fixed, 3 secondary_fixed), so they hold
+# feed hues off the semantic ones: magenta, the terminal's green and its blue.
+
+[dark]
+background = "#070914"                  # void
+on_background = "#f3e4de"               # ink
+surface = "#070914"                     # void
+surface_dim = "#050710"                 # rail, opaque
+surface_bright = "#1e2336"              # void-3
+surface_tint = "#fb615a"                # red
+surface_variant = "#131727"             # void-2
+on_surface = "#f3e4de"                  # ink
+on_surface_variant = "#cab5b0"          # ink-2
+surface_container_lowest = "#050710"    # rail, opaque
+surface_container_low = "#070914"       # void
+surface_container = "#0c101d"           # void-1
+surface_container_high = "#131727"      # void-2
+surface_container_highest = "#1e2336"   # void-3
+inverse_surface = "#f3e4de"             # ink
+inverse_on_surface = "#070914"          # void
+inverse_primary = "#782a28"             # red-lo
+outline = "#808599"                     # ink-3: the M3 role is quiet ink (iris's hints, captions, placeholders), not a line
+outline_variant = "#31374d"             # line-2
+shadow = "#000000"
+scrim = "#020309b8"                     # scrim
+
+primary = "#fb615a"                     # red
+on_primary = "#070914"                  # void
+primary_container = "#401314"           # red-fill
+on_primary_container = "#ff8879"        # red-hi
+primary_fixed = "#ff8879"               # red-hi
+primary_fixed_dim = "#ca564f"           # red-mid
+on_primary_fixed = "#070914"            # void
+on_primary_fixed_variant = "#782a28"    # red-lo
+
+secondary = "#56f4fd"                   # cy
+on_secondary = "#070914"                # void
+secondary_container = "#56f4fd1a"       # cy-fill
+on_secondary_container = "#cab5b0"      # ink-2: iris draws settings labels and my own events' words in it
+secondary_fixed = "#7aa7ff"             # feed blue, cyber.css --t-4
+secondary_fixed_dim = "#6385c8"         # feed blue, dim
+on_secondary_fixed = "#070914"          # void
+on_secondary_fixed_variant = "#324770"  # feed blue, low
+
+tertiary = "#e171e8"                    # feed magenta, oklch(0.72 0.2 325)
+on_tertiary = "#070914"                 # void
+tertiary_container = "#e171e81a"        # feed magenta at 0.1, as the -fill tokens
+on_tertiary_container = "#e171e8"       # feed magenta
+tertiary_fixed = "#3ed6a8"              # feed green, cyber.css --t-2
+tertiary_fixed_dim = "#289c79"          # feed green, dim
+on_tertiary_fixed = "#070914"           # void
+on_tertiary_fixed_variant = "#075540"   # feed green, low
+
+error = "#ff8879"                       # red-hi: the danger plate
+on_error = "#070914"                    # void
+error_container = "#ff8879"             # red-hi
+on_error_container = "#070914"          # void
+
+accent = "#ff8879"                      # red-hi: the unread dot
+on_accent = "#070914"                   # void
+screen_corner = "#070914"               # void; rounding 0 leaves no corner to fill
+
+[dark.terminal]                         # cyber.css --t-*
+ansi = ["#1a1a28", "#ff6159", "#3ed6a8", "#ffd741", "#7aa7ff", "#e86e9e", "#5ef6ff", "#c7c2d4",
+        "#6a6987", "#ff7e73", "#6eebc4", "#ffe38a", "#a3c2ff", "#f59abd", "#a8fbff", "#f2ede6"]
+fg = "#e6ded5"
+bg = "#0e0e17"
+cursor = "#5ef6ff"
+cursor_text = "#0e0e17"
+selection_fg = "#e6ded5"
+selection_bg = "#3a1a1e"
+
+[dark.extra]                            # every cyber.css colour token, by its cyber.css name
+void = "#070914"
+void-1 = "#0c101d"
+void-2 = "#131727"
+void-3 = "#1e2336"
+panel = "#070914e6"
+rail = "#050710cc"
+win = "#070914cc"
+scrim = "#020309b8"
+red = "#fb615a"
+red-hi = "#ff8879"
+red-mid = "#ca564f"
+red-lo = "#782a28"
+red-fill = "#401314"
+red-glow = "#fb615a66"
+cy = "#56f4fd"
+cy-mid = "#41b0bc"
+cy-lo = "#155761"
+cy-fill = "#56f4fd1a"
+yel = "#ffd747"
+yel-mid = "#be9a2a"
+yel-fill = "#ffd7471a"
+ink = "#f3e4de"
+ink-2 = "#cab5b0"
+ink-3 = "#808599"
+line = "#782a28bf"
+line-2 = "#31374d"

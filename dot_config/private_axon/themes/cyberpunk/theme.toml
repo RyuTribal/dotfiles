@@ -1,0 +1,52 @@
+# ~/.config/axon/themes/cyberpunk/theme.toml
+schema = 1
+name = "Cyberpunk"
+description = "Red ink on a navy-black ground, square frames, one fixed palette"
+modes = ["dark"]
+
+[palette]
+kind = "fixed"                  # palette.toml; nothing follows the wallpaper (Ivan)
+
+[knobs]
+glow = { type = "bool", default = true, label = "Neon glow" }   # hyprland.lua reads knobs.glow
+
+[wallpaper]
+default = "wallhaven-9mrl7w.jpg"
+
+[fonts]
+# Family names exactly as `fc-list : family` prints them (checked 2026-12-08).
+main = "Rajdhani"
+title = "Orbitron"
+expressive = "Orbitron"
+reading = "Rajdhani"
+monospace = "ShureTechMono Nerd Font Mono"   # Share Tech Mono, Nerd Fonts build: one cell per glyph
+icon_material = "Material Symbols Sharp"
+icon_nerd = "ShureTechMono Nerd Font Mono"
+terminal = { family = "Iosevka", size = 11 }
+gtk = { family = "Rajdhani", size = 11 }
+gtk_mono = { family = "Iosevka", size = 11 }
+qt = { family = "Rajdhani", size = 11 }
+qt_fixed = { family = "Iosevka", size = 11 }
+launcher = { family = "Rajdhani", style = "SemiBold" }
+lock = { family = "Rajdhani", style = "SemiBold" }
+lock_clock = { family = "Orbitron", style = "SemiBold" }   # Lock board: 600 weight
+
+[gtk]
+base = "adw-gtk3-dark"
+
+[qt]
+widget_style = "Breeze"
+
+[icons]
+theme = "breeze-plus-dark"
+
+[cursor]
+theme = "Bibata-Modern-Classic"
+size = 24
+
+[sounds]
+theme = "ocean"
+default = "message-highlight"
+
+[shell]
+surfaces = { background = "shell/Background.qml", bar = "shell/Bar.qml", calendar_window = "shell/CalendarWindow.qml", cheatsheet = "shell/Cheatsheet.qml", config_error_toast = "shell/ConfigErrorToast.qml", lock = "shell/Lock.qml", notification_popup = "shell/NotificationPopup.qml", osd = "shell/Osd.qml", overview = "shell/Overview.qml", reload_popup = "shell/ReloadPopup.qml", screen_corners = "shell/ScreenCorners.qml", screenshot = "shell/Screenshot.qml", session_screen = "shell/SessionScreen.qml", settings_window = "shell/SettingsWindow.qml", sidebar_right = "shell/SidebarRight.qml", skin = "shell/Skin.qml", sweep_panel = "shell/SweepPanel.qml", theme_menu = "shell/ThemeMenu.qml", top_menu = "shell/TopMenu.qml", wallpaper_selector = "shell/WallpaperSelector.qml" }
